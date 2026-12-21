@@ -1,14 +1,20 @@
 // Perpustakaan Video YouTube pilihan: kurasi dari kanal tepercaya
 // (Satu Persen, TED, CrashCourse, Einzelgänger). Ini video MILIK MEREKA —
 // tidak diunduh, tidak di-reupload, tidak diklaim sendiri. Diputar lewat
-// embed resmi YouTube, dan iframe baru dimuat saat diketuk supaya ringan.
+// embed resmi YouTube LANGSUNG DI DALAM aplikasi (permintaan pengguna
+// 2026-12-21: tidak usah pindah ke aplikasi YouTube). Ketuk poster ->
+// pemutar dimuat di tempat yang sama dan langsung berputar
+// (autoplay+playsinline), satu pemutar saja dalam satu waktu supaya HP
+// ringan, musik latar dimatikan. Iframe baru dimuat saat diketuk.
+// referrerPolicy strict-origin (bukan no-referrer): pemutar YouTube
+// menolak jalan (error 153) bila asal halaman disembunyikan total.
 // Semua link diverifikasi 2026-12-21 lewat oEmbed resmi YouTube (judul,
 // kanal, bisa di-embed) dan durasi dari halaman videonya.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { CHAPTERS } from "./curriculum";
-import { pop } from "./music";
+import { musicOn, pop, setMusic } from "./music";
 import { sakaImg as saka } from "./characters-data";
 
 export interface VideoYT {
@@ -110,46 +116,62 @@ export const VIDEO_YT: VideoYT[] = [
 const durasi = (d: number) => d >= 3600 ? `${Math.floor(d / 3600)} jam ${Math.round((d % 3600) / 60)} menit` : `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")} menit`;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-function Kartu({ v }: { v: VideoYT }) {
-  const [putar, setPutar] = useState(false);
+function Kartu({ v, aktif, onPutar, onTutup }: { v: VideoYT; aktif: boolean; onPutar: () => void; onTutup: () => void }) {
   const qc = useQueryClient();
   const catat = useMutation({
     mutationFn: () => api.addRecord({ kind: "video", refId: `yt-${v.id}`, title: `YouTube: ${v.judul}`.slice(0, 160), detail: v.kanal, score: 0, total: 0, localDate: today() }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["state"] }), onError: () => {},
   });
   const babJudul = v.bab.map((id) => CHAPTERS.find((c) => c.id === id)?.title).filter(Boolean).join(" · ");
+  // Diputar di tempat: autoplay supaya satu ketukan langsung jalan,
+  // playsinline supaya tidak dilempar ke aplikasi/layar lain di HP,
+  // subtitle dinyalakan untuk video Inggris.
+  const sumber = `https://www.youtube.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0&hl=id${v.bahasa === "Inggris" ? "&cc_load_policy=1" : ""}`;
   return (
     <article className="card overflow-hidden">
-      {putar ? (
-        <div className="relative w-full" style={{ aspectRatio: "16/9", background: "#191427" }}>
-          <iframe className="absolute inset-0 h-full w-full" title={v.judul} loading="lazy"
-            src={`https://www.youtube.com/embed/${v.id}?rel=0`}
-            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-            referrerPolicy="no-referrer" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen />
-        </div>
-      ) : (
-        <button className="flex w-full items-center gap-3 px-4 py-3 text-left" aria-label={`Putar video ${v.judul} dari ${v.kanal}`}
-          onClick={() => { pop(); setPutar(true); catat.mutate(); }}
-          style={{ background: "linear-gradient(130deg,#332a4d,#6d4bc4)" }}>
-          <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white font-display text-lg" style={{ color: "#c24454" }}>▶</span>
-          <span className="min-w-0 text-white">
-            <span className="block text-[11px] font-black uppercase tracking-wide opacity-85">YouTube · {v.kanal} · {durasi(v.detik)} · {v.bahasa}</span>
-            <span className="block font-display text-[15px] font-extrabold leading-tight">{v.judul}</span>
-          </span>
-        </button>
-      )}
+      <div className="relative w-full" style={{ aspectRatio: "16/9", background: "#191427" }}>
+        {aktif ? (
+          <>
+            <p className="absolute inset-0 flex items-center justify-center text-sm font-extrabold text-white/80">Memuat pemutar…</p>
+            <iframe className="absolute inset-0 h-full w-full" title={v.judul} loading="lazy"
+              src={sumber}
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+          </>
+        ) : (
+          <button className="absolute inset-0 flex h-full w-full flex-col items-center justify-center gap-2.5 px-5 text-center"
+            aria-label={`Tonton di sini: ${v.judul} dari ${v.kanal}`}
+            onClick={() => { pop(); if (musicOn) void setMusic(false); onPutar(); catat.mutate(); }}
+            style={{ background: "linear-gradient(135deg,#2b2148 0%,#6d4bc4 68%,#9069e0 100%)" }}>
+            <span className="text-[11px] font-black uppercase tracking-widest text-white/85">{v.kanal} · {v.topik}</span>
+            <span aria-hidden className="flex h-16 w-16 items-center justify-center rounded-full bg-white pl-1 font-display text-2xl shadow-lg" style={{ color: "#c24454" }}>▶</span>
+            <span className="btn btn-green px-4 py-1.5 text-sm">Tonton di sini</span>
+            <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/70 px-2 py-0.5 text-xs font-black text-white">{durasi(v.detik)}</span>
+            <span className="absolute bottom-2.5 left-2.5 rounded-lg bg-black/70 px-2 py-0.5 text-xs font-black text-white">{v.bahasa}</span>
+          </button>
+        )}
+      </div>
       <div className="flex flex-col gap-1.5 px-4 py-3">
+        <h3 className="font-display text-[17px] font-extrabold leading-tight">{v.judul}</h3>
         <p className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--accent-dark)" }}>{v.topik}{babJudul ? ` · Bab: ${babJudul}` : ""}</p>
+        {aktif && (
+          <button className="btn btn-soft self-start px-3.5 py-1.5 text-sm" onClick={() => { pop(); onTutup(); }}>
+            ✕ Tutup pemutar
+          </button>
+        )}
         <p className="text-sm font-semibold leading-snug"><b>Kenapa Saka memilihnya:</b> {v.kenapa}</p>
         <ul className="flex flex-col gap-0.5">
           {v.poin.map((p) => <li key={p} className="flex gap-2 text-sm font-semibold"><span aria-hidden style={{ color: "var(--green-dark)" }}>●</span>{p}</li>)}
         </ul>
         <p className="text-sm font-semibold" style={{ color: "var(--dim)" }}><b>Refleksi:</b> {v.refleksi}</p>
-        {v.bahasa === "Inggris" && <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>Bahasa Inggris — nyalakan subtitle (tombol CC), pilih Indonesia bila tersedia.</p>}
-        <a className="text-sm font-extrabold underline" style={{ color: "var(--accent-dark)" }}
-          href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
-          Buka di YouTube ({v.kanal})
-        </a>
+        {v.bahasa === "Inggris" && <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>Bahasa Inggris — subtitle kunyalakan sendiri; bila masih Inggris, ketuk tombol CC di pemutar lalu pilih Indonesia bila tersedia.</p>}
+        <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>
+          Video milik {v.kanal}, diputar di sini lewat pemutar resmi YouTube — kamu tidak perlu pindah aplikasi.{" "}
+          <a className="underline" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
+            Sumbernya
+          </a>{" "}hanya cadangan bila pemutar tidak jalan.
+        </p>
       </div>
     </article>
   );
@@ -158,6 +180,7 @@ function Kartu({ v }: { v: VideoYT }) {
 export function VideoYoutube({ onBack, babAwal }: { onBack: () => void; babAwal?: string }) {
   const topik = [...new Set(VIDEO_YT.map((v) => v.topik))];
   const [pilih, setPilih] = useState<string>(babAwal ? `bab:${babAwal}` : "semua");
+  const [diputar, setDiputar] = useState<string | null>(null); // satu pemutar saja, HP tetap ringan
   const daftar = pilih === "semua" ? VIDEO_YT
     : pilih.startsWith("bab:") ? VIDEO_YT.filter((v) => v.bab.includes(pilih.slice(4)))
     : VIDEO_YT.filter((v) => v.topik === pilih);
@@ -172,12 +195,12 @@ export function VideoYoutube({ onBack, babAwal }: { onBack: () => void; babAwal?
         <img src={saka} alt="Saka" className="h-[78px] w-[78px] shrink-0 object-contain" />
         <div className="bubble card mt-1 min-w-0 flex-1 px-4 py-3 text-[15px] font-semibold leading-snug">
           {VIDEO_YT.length} video kupilihkan dari guru-guru sungguhan di YouTube: <b>Satu Persen, TED, CrashCourse, Einzelgänger</b>.
-          Ini <b>video milik mereka</b>, diputar lewat YouTube resmi — bukan videoku. Video baru dimuat saat kamu ketuk, jadi tetap ringan. Butuh internet ya.
+          Ini <b>video milik mereka</b>, tapi <b>diputar langsung di sini</b> lewat pemutar resmi YouTube — kamu <b>tidak perlu pindah ke aplikasi YouTube</b>. Ketuk <b>Tonton di sini</b>, videonya jalan di tempat itu juga. Baru dimuat saat diketuk, jadi tetap ringan. Butuh internet ya.
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
         {[...(babAwal && babJudul ? [[`bab:${babAwal}`, `Bab ${babJudul}`]] : []), ["semua", "Semua"], ...topik.map((t) => [t, t])].map(([id, label]) => (
-          <button key={id} aria-pressed={pilih === id} onClick={() => { pop(); setPilih(id ?? "semua"); }}
+          <button key={id} aria-pressed={pilih === id} onClick={() => { pop(); setDiputar(null); setPilih(id ?? "semua"); }}
             className="btn px-3.5 py-1.5 text-sm"
             style={pilih === id ? { background: "var(--accent)", color: "#fff", boxShadow: "0 3px 0 var(--accent-dark)" }
               : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)" }}>{label}</button>
@@ -185,7 +208,7 @@ export function VideoYoutube({ onBack, babAwal }: { onBack: () => void; babAwal?
       </div>
       {daftar.length === 0
         ? <p className="card px-4 py-3 text-sm font-bold" style={{ color: "var(--dim)" }}>Belum ada video YouTube untuk bab ini. Video Kuliah Saka-nya tetap ada, dan ketuk Semua untuk perpustakaannya.</p>
-        : daftar.map((v) => <Kartu key={v.id} v={v} />)}
+        : daftar.map((v) => <Kartu key={v.id} v={v} aktif={diputar === v.id} onPutar={() => setDiputar(v.id)} onTutup={() => setDiputar(null)} />)}
     </div>
   );
 }
