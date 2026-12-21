@@ -36,6 +36,7 @@ const ASSET = {
   saka: "sakaImg as saka", sakaTenang: "sakaTenangImg as sakaTenang",
   nara: "naraImg as nara", kamuCowok: "kamuCowokImg as kamuCowok",
   kamuCewek: "kamuCewekImg as kamuCewek",
+  qori: "qoriImg as qori", bibo: "biboImg as bibo",
 };
 
 function patchCommon(t) {

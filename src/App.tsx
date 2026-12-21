@@ -9,7 +9,9 @@ import { KuliahTab } from "./Kuliah";
 import { SakaSettings } from "./SakaSettings";
 import { VideoYoutube, VIDEO_YT } from "./VideoYoutube";
 import { clearOwnMusic, loadOwnMusic, musicOn, onMusicChange, pop, refreshMusicSource, saveOwnMusic, setMusic, setSound, soundOn } from "./music";
-import { sakaImg as saka, sakaTenangImg as sakaTenang, naraImg as nara, kamuCowokImg as kamuCowok, kamuCewekImg as kamuCewek } from "./characters-data";
+import { sakaImg as saka, sakaTenangImg as sakaTenang, naraImg as nara, kamuCowokImg as kamuCowok, kamuCewekImg as kamuCewek, qoriImg as qori, biboImg as bibo } from "./characters-data";
+// Maskot dua aplikasi keluarga, berkas yang sama persis dengan aplikasi
+// asalnya: Qori (Belajar Bahasa Inggris) dan Bibo (Belajar Public Speaking).
 
 
 type State = ApiResponse<typeof api, "getState">;
@@ -448,14 +450,14 @@ function TargetCard({ goal, seconds, streak, todayMet, onOpen }: {
   const menit = Math.floor(seconds / 60);
   const sisa = Math.max(0, Math.ceil((goal * 60 - seconds) / 60));
   return (
-    <section className="card flex items-center gap-2.5 px-3 py-2" aria-label="Target belajar harian"
+    <section className="card flex items-center gap-2.5 px-3 py-2 [@media(max-height:740px)]:py-1.5" aria-label="Target belajar harian"
       style={todayMet ? { borderColor: "#ff9600", background: "var(--info-bg)" } : undefined}>
-      <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+      <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white [@media(max-height:740px)]:h-9 [@media(max-height:740px)]:w-9"
         style={{ background: todayMet ? "linear-gradient(160deg,#ffb35c,#ff6b00)" : "var(--surface2)", color: todayMet ? "#fff" : "var(--dim)", boxShadow: todayMet ? "0 3px 0 #d15400" : "0 3px 0 var(--border)" }}>
         <Icon n="flame" s={22} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-display text-[15px] font-extrabold leading-tight">
+        <p className="font-display text-[15px] font-extrabold leading-tight [@media(max-height:740px)]:whitespace-nowrap [@media(max-height:740px)]:text-[13px]">
           Target hari ini · {menit}/{goal} menit
         </p>
         <div className="my-1 h-3 overflow-hidden rounded-full" style={{ background: "var(--surface2)" }}
@@ -463,8 +465,8 @@ function TargetCard({ goal, seconds, streak, todayMet, onOpen }: {
           <div className="h-full rounded-full transition-all duration-500"
             style={{ width: `${Math.min(100, (seconds / (goal * 60)) * 100)}%`, background: todayMet ? "#ff9600" : "var(--accent)" }} />
         </div>
-        <p className="text-xs font-extrabold leading-tight" style={{ color: todayMet ? "#d15400" : "var(--dim)" }}>
-          {todayMet ? `Streak nyala ${streak} hari! Sisanya bonus.` : `${sisa} menit lagi buat nyalain streak`}
+        <p className="text-xs font-extrabold leading-tight [@media(max-height:740px)]:text-[11px]" style={{ color: todayMet ? "#d15400" : "var(--dim)" }}>
+          {todayMet ? `Streak nyala ${streak} hari! Sisanya bonus.` : `${sisa} menit lagi nyalain streak`}
         </p>
       </div>
       <button className="btn btn-soft shrink-0 px-3 py-1.5 text-sm" onClick={() => { pop(); onOpen(); }}>Ubah</button>
@@ -601,7 +603,7 @@ export function App() {
 
   return (
     <div className="mx-auto flex h-dvh-safe w-full max-w-xl flex-col md:max-w-3xl" style={{ background: "var(--bg)" }}>
-      <header className="pt-safe flex items-center gap-2 px-4 pb-1.5 pt-2.5">
+      <header className="pt-safe flex items-center gap-2 px-4 pb-1.5 pt-2.5 [@media(max-height:740px)]:pb-1 [@media(max-height:740px)]:pt-1.5">
         <span className="flex items-center gap-1.5 font-display text-lg font-extrabold" aria-label={`${s.profile.coins} koin`}><Coin />{s.profile.coins}</span>
         <button className="ml-1 flex items-center gap-1 rounded-full px-1.5 font-display text-lg font-extrabold" style={{ color: todayMet ? "#ff9600" : "var(--dim)" }}
           aria-label={`Streak ${streak} hari, api hari ini ${todayMet ? "nyala" : "belum nyala"}. Buka target harian`}
@@ -610,23 +612,23 @@ export function App() {
         </button>
         <span className="flex-1" />
         <button aria-label={musicOn ? "Matikan musik latar" : "Nyalakan musik latar"} aria-pressed={musicOn}
-          className="btn btn-soft flex h-10 items-center gap-1.5 px-3 text-sm"
+          className="btn btn-soft flex h-10 items-center gap-1.5 px-3 text-sm [@media(max-height:740px)]:h-9"
           style={musicOn ? { color: "var(--accent-dark)", borderColor: "var(--accent)" } : undefined}
           onClick={() => void setMusic(!musicOn)}>
           <Icon n="music" s={18} />{musicOn ? "Musik nyala" : "Musik"}
         </button>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-2 [@media(max-height:740px)]:pb-1.5">
         {tab === "beranda" && (
-          <div className="grid min-h-full content-start gap-2 md:grid-cols-2 md:content-center md:gap-4 md:py-2">
-            <div className="flex flex-col gap-2 md:gap-3">
-            <section className="relative overflow-hidden rounded-3xl px-4 py-2 text-white" style={{ background: theme.bg }}>
+          <div className="grid min-h-full content-start gap-2 [@media(max-height:740px)]:gap-1.5 md:grid-cols-2 md:content-center md:gap-4 md:py-2">
+            <div className="flex flex-col gap-2 [@media(max-height:740px)]:gap-1.5 md:gap-3">
+            <section className="relative overflow-hidden rounded-3xl px-4 py-2 text-white [@media(max-height:740px)]:py-1.5" style={{ background: theme.bg }}>
               <div className="flex items-center gap-3">
-                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[52px] w-[52px] shrink-0 object-contain md:h-24 md:w-24" />
+                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[52px] w-[52px] shrink-0 object-contain [@media(max-height:740px)]:h-10 [@media(max-height:740px)]:w-10 md:h-24 md:w-24" />
                 <div className="min-w-0">
                   <p className="font-display text-xs font-extrabold opacity-85">Saka · guru psikologimu</p>
-                  <p className="font-display text-[14px] font-extrabold leading-snug">{s.profile.name ? `Halo, ${s.profile.name}. ` : ""}{line}</p>
+                  <p className="font-display text-[14px] font-extrabold leading-snug [@media(max-height:740px)]:text-[12.5px] [@media(max-height:740px)]:leading-tight">{s.profile.name ? `Halo, ${s.profile.name}. ` : ""}{line}</p>
                 </div>
               </div>
               <div className="mt-1 flex items-center gap-2 text-xs font-extrabold">
@@ -640,18 +642,18 @@ export function App() {
             <TargetCard goal={s.profile.dailyGoalMinutes} seconds={waktu.secondsToday}
               streak={streak} todayMet={todayMet} onOpen={() => setTargetOpen(true)} />
             </div>
-            <div className="flex flex-col gap-2 md:gap-3">
+            <div className="flex flex-col gap-2 [@media(max-height:740px)]:gap-1.5 md:gap-3">
 
             {next ? (
-              <section className="card px-4 py-2.5">
+              <section className="card px-4 py-2.5 [@media(max-height:740px)]:py-2">
                 <p className="text-xs font-black uppercase tracking-wide" style={{ color: CHAPTERS[next.ci]?.dark }}>
                   {CHAPTERS[next.ci]?.semester} · {CHAPTERS[next.ci]?.title}
                 </p>
-                <h1 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight md:text-2xl">{CHAPTERS[next.ci]?.lessons[next.li]?.t}</h1>
-                <p className="mt-0.5 text-[13px] font-semibold" style={{ color: "var(--dim)" }}>
+                <h1 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight [@media(max-height:740px)]:text-[18px] md:text-2xl">{CHAPTERS[next.ci]?.lessons[next.li]?.t}</h1>
+                <p className="mt-0.5 text-[13px] font-semibold [@media(max-height:740px)]:text-xs [@media(max-height:740px)]:leading-snug [@media(max-height:610px)]:truncate" style={{ color: "var(--dim)" }}>
                   Pelajaran {next.li + 1}/{CHAPTERS[next.ci]?.lessons.length} · materi → contoh → latihan → praktek → jurnal
                 </p>
-                <button className="btn btn-main mt-2 w-full py-2.5 text-lg" onClick={() => { pop(); setOpen(next); }}>
+                <button className="btn btn-main mt-2 w-full py-2.5 text-lg [@media(max-height:740px)]:mt-1.5 [@media(max-height:740px)]:py-2" onClick={() => { pop(); setOpen(next); }}>
                   {s.completions.length ? "LANJUT MAIN" : "MULAI BELAJAR"}
                 </button>
               </section>
@@ -665,28 +667,53 @@ export function App() {
             )}
 
             <div className="grid grid-cols-2 gap-2.5">
-              <button className="btn btn-soft flex flex-col items-start px-3.5 py-1.5 text-left" onClick={() => { pop(); setBreathing(true); }}>
-                <span className="font-display text-base font-extrabold">Napas 1 menit</span>
-                <span className="text-xs font-bold" style={{ color: "var(--dim)" }}>Jeda sebelum reaksi</span>
+              <button className="btn btn-soft flex flex-col items-start px-3.5 py-1.5 text-left [@media(max-height:740px)]:py-1" onClick={() => { pop(); setBreathing(true); }}>
+                <span className="font-display text-base font-extrabold leading-tight [@media(max-height:740px)]:text-[15px]">Napas 1 menit</span>
+                <span className="text-xs font-bold leading-tight [@media(max-height:740px)]:text-[11px] [@media(max-height:610px)]:hidden" style={{ color: "var(--dim)" }}>Jeda sebelum reaksi</span>
               </button>
-              <button className="btn btn-soft flex flex-col items-start px-3.5 py-1.5 text-left" onClick={() => { pop(); setTab("jurnal"); }}>
-                <span className="font-display text-base font-extrabold">Jurnal emosi</span>
-                <span className="text-xs font-bold" style={{ color: "var(--dim)" }}>{s.journal.some((j) => j.localDate === today()) ? "Hari ini sudah menulis" : "Satu menit, jujur saja"}</span>
+              <button className="btn btn-soft flex flex-col items-start px-3.5 py-1.5 text-left [@media(max-height:740px)]:py-1" onClick={() => { pop(); setTab("jurnal"); }}>
+                <span className="font-display text-base font-extrabold leading-tight [@media(max-height:740px)]:text-[15px]">Jurnal emosi</span>
+                <span className="text-xs font-bold leading-tight [@media(max-height:740px)]:text-[11px] [@media(max-height:610px)]:hidden" style={{ color: "var(--dim)" }}>{s.journal.some((j) => j.localDate === today()) ? "Hari ini sudah menulis" : "Satu menit, jujur saja"}</span>
               </button>
             </div>
-            <button className="btn flex w-full items-center gap-3 px-4 py-1.5 text-left text-white"
+            <button className="btn flex w-full items-center gap-3 px-4 py-1.5 text-left text-white [@media(max-height:740px)]:py-1"
               style={{ background: "linear-gradient(120deg,#6d4bc4,#9069e0)", boxShadow: "0 4px 0 #4a2f8f" }}
               onClick={() => { pop(); setTab("kuliah"); }}>
               <Icon n="grad" s={30} />
               <span className="min-w-0 flex-1">
-                <span className="block font-display text-[17px] font-extrabold leading-tight">Ruang Kuliah Lengkap</span>
-                <span className="text-xs font-bold leading-snug opacity-90">{CHAPTERS.length} bab · {TOTAL_LESSONS} pelajaran · video Saka & YouTube</span>
+                <span className="block font-display text-[17px] font-extrabold leading-tight [@media(max-height:740px)]:text-base">Ruang Kuliah Lengkap</span>
+                <span className="text-xs font-bold leading-snug opacity-90 [@media(max-height:740px)]:text-[10.5px] [@media(max-height:610px)]:hidden">{CHAPTERS.length} bab · {TOTAL_LESSONS} pelajaran · video Saka & YouTube</span>
               </span>
               <span aria-hidden className="font-display text-2xl font-extrabold">›</span>
             </button>
-            <p className="flex items-center justify-center gap-2 text-center text-xs font-extrabold" style={{ color: practicedToday ? "var(--green-dark)" : "var(--dim)" }}>
+            <p className="flex items-center justify-center gap-2 text-center text-xs font-extrabold [@media(max-height:610px)]:hidden" style={{ color: practicedToday ? "var(--green-dark)" : "var(--dim)" }}>
               {practicedToday ? <><Icon n="check" s={17} /> Latihan nyata hari ini sudah dilakukan</> : "Latihan nyata hari ini ada di pelajaran berikutnya"}
             </p>
+            {/* Pintu ke dua aplikasi keluarga — gaya kartu yang sama
+                seperti di Bahasa Inggris dan Public Speaking, satu baris
+                sejajar, progres tiap aplikasi tetap terpisah. */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <a href="https://belajar-bahasa-inggris-app.vercel.app" target="_blank" rel="noreferrer"
+                aria-label="Pindah ke aplikasi Belajar Bahasa Inggris bareng Qori"
+                className="btn flex min-h-[50px] [@media(max-height:740px)]:min-h-[46px] items-center gap-1.5 border-2 border-[#f3c48f] bg-[#fff7ec] px-2 py-1 text-left md:min-h-[58px]"
+                style={{ boxShadow: "0 3px 0 #f3c48f" }}>
+                <img src={qori} alt="Qori, maskot Belajar Bahasa Inggris" width={34} height={34} loading="lazy" decoding="async" draggable={false} className="h-[34px] w-[34px] shrink-0 object-contain" />
+                <span className="min-w-0">
+                  <span className="block font-display whitespace-nowrap text-[13px] font-extrabold leading-tight text-[#8a4b00]">Bahasa Inggris</span>
+                  <span className="block text-[11px] font-bold leading-tight text-[#a06a2c]">bareng Qori</span>
+                </span>
+              </a>
+              <a href="https://belajar-public-speaking-id.vercel.app" target="_blank" rel="noreferrer"
+                aria-label="Pindah ke aplikasi Belajar Public Speaking bareng Bibo"
+                className="btn flex min-h-[50px] [@media(max-height:740px)]:min-h-[46px] items-center gap-1.5 border-2 border-[#c7d2fe] bg-[#eef2ff] px-2 py-1 text-left md:min-h-[58px]"
+                style={{ boxShadow: "0 3px 0 #c7d2fe" }}>
+                <img src={bibo} alt="Bibo, maskot Belajar Public Speaking" width={34} height={34} loading="lazy" decoding="async" draggable={false} className="h-[34px] w-[34px] shrink-0 object-contain" />
+                <span className="min-w-0">
+                  <span className="block font-display whitespace-nowrap text-[13px] font-extrabold leading-tight text-[#312e81]">Public Speaking</span>
+                  <span className="block text-[11px] font-bold leading-tight text-[#4338ca]">bareng Bibo</span>
+                </span>
+              </a>
+            </div>
             </div>
           </div>
         )}
@@ -700,7 +727,7 @@ export function App() {
       <nav className="pb-safe grid grid-cols-5 border-t-2 px-2 pt-1.5" style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label="Menu utama">
         {([["beranda", "home", "Beranda"], ["peta", "map", "Peta"], ["kuliah", "grad", "Kuliah"], ["jurnal", "book", "Jurnal"], ["profil", "user", "Profil"]] as const).map(([id, icon, label]) => (
           <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => { pop(); setTab(id); }}
-            className="flex flex-col items-center gap-0.5 rounded-2xl py-1.5 font-display text-xs font-extrabold"
+            className="flex flex-col items-center gap-0.5 rounded-2xl py-1.5 font-display text-xs font-extrabold [@media(max-height:740px)]:py-1"
             style={tab === id ? { color: "var(--accent-dark)", background: "var(--info-bg)" } : { color: "var(--dim)" }}>
             <Icon n={icon} s={24} />{label}
           </button>
