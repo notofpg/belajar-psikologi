@@ -684,7 +684,7 @@ export function App() {
                     : langkah.jenis === "video" ? `Video kuliah: ${CHAPTERS[langkah.ci]?.title}`
                     : `Ujian mata kuliah: ${CHAPTERS[langkah.ci]?.title}`}
                 </h1>
-                <p className="mt-0.5 text-[13px] font-semibold [@media(max-height:740px)]:text-xs [@media(max-height:740px)]:leading-snug" style={{ color: "var(--dim)" }}>
+                <p className="mt-0.5 text-[13px] font-semibold [@media(max-height:740px)]:text-xs [@media(max-height:740px)]:leading-snug [@media(max-height:540px)]:hidden" style={{ color: "var(--dim)" }}>
                   {langkah.jenis === "pertemuan"
                     ? `Pertemuan ${langkah.li + 1} dari 4 · kuliah → diktat → kasus → diskusi → satu cek paham`
                     : langkah.jenis === "video"
@@ -715,7 +715,7 @@ export function App() {
                   const ci = ciSekarang + n;
                   const selesai = c.lessons.filter((_, li) => done.has(lessonId(ci, li))).length;
                   return (
-                    <li key={c.id} className={n === 2 ? "[@media(max-height:610px)]:hidden" : undefined}>
+                    <li key={c.id} className={n === 2 ? "[@media(max-height:740px)]:hidden" : n === 1 ? "[@media(max-height:610px)]:hidden" : undefined}>
                       <button onClick={() => { pop(); setKursus(ci); }} className="flex w-full items-center gap-2.5 py-1 text-left [@media(max-height:740px)]:py-0.5"
                         aria-label={`Buka mata kuliah ${ci + 1} ${c.title}, ${c.semester}, ${selesai} dari 4 pertemuan selesai`}>
                         <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-[12px] font-extrabold text-white" style={{ background: c.color }}>{ci + 1}</span>
@@ -730,31 +730,6 @@ export function App() {
                 })}
               </ul>
             </section>
-            {/* Pintu ke dua aplikasi keluarga — gaya kartu yang sama
-                seperti di Bahasa Inggris dan Public Speaking, satu baris
-                sejajar, progres tiap aplikasi tetap terpisah. */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <a href="https://belajar-bahasa-inggris-app.vercel.app" target="_blank" rel="noreferrer"
-                aria-label="Pindah ke aplikasi Belajar Bahasa Inggris bareng Qori"
-                className="btn flex min-h-[50px] [@media(max-height:740px)]:min-h-[46px] items-center gap-1.5 border-2 border-[#f3c48f] bg-[#fff7ec] px-2 py-1 text-left md:min-h-[58px]"
-                style={{ boxShadow: "0 3px 0 #f3c48f" }}>
-                <img src={qori} alt="Qori, maskot Belajar Bahasa Inggris" width={34} height={34} loading="lazy" decoding="async" draggable={false} className="h-[34px] w-[34px] shrink-0 object-contain" />
-                <span className="min-w-0">
-                  <span className="block font-display whitespace-nowrap text-[13px] font-extrabold leading-tight text-[#8a4b00]">Bahasa Inggris</span>
-                  <span className="block text-[11px] font-bold leading-tight text-[#a06a2c]">bareng Qori</span>
-                </span>
-              </a>
-              <a href="https://belajar-public-speaking-id.vercel.app" target="_blank" rel="noreferrer"
-                aria-label="Pindah ke aplikasi Belajar Public Speaking bareng Bibo"
-                className="btn flex min-h-[50px] [@media(max-height:740px)]:min-h-[46px] items-center gap-1.5 border-2 border-[#c7d2fe] bg-[#eef2ff] px-2 py-1 text-left md:min-h-[58px]"
-                style={{ boxShadow: "0 3px 0 #c7d2fe" }}>
-                <img src={bibo} alt="Bibo, maskot Belajar Public Speaking" width={34} height={34} loading="lazy" decoding="async" draggable={false} className="h-[34px] w-[34px] shrink-0 object-contain" />
-                <span className="min-w-0">
-                  <span className="block font-display whitespace-nowrap text-[13px] font-extrabold leading-tight text-[#312e81]">Public Speaking</span>
-                  <span className="block text-[11px] font-bold leading-tight text-[#4338ca]">bareng Bibo</span>
-                </span>
-              </a>
-            </div>
             </div>
           </div>
         )}
@@ -764,6 +739,35 @@ export function App() {
         {tab === "jurnal" && <JournalTab s={s} />}
         {tab === "profil" && <ProfileTab s={s} kamu={kamu} streak={streak} />}
       </main>
+
+      {/* Pintu Qori & Bibo DIPAKU di atas navigasi bawah, di luar area
+          scroll: di HP sekecil apa pun kedua pintu selalu terlihat utuh
+          tanpa scroll dan tidak terpotong. Dulu di dasar Beranda yang
+          bisa di-scroll, jadi di layar pendek ia tenggelam. */}
+      {tab === "beranda" && (
+        <div className="grid grid-cols-2 gap-2.5 px-4 pb-2 pt-1" aria-label="Pindah ke aplikasi belajar lain">
+          <a href="https://belajar-bahasa-inggris-app.vercel.app" target="_blank" rel="noreferrer"
+            aria-label="Pindah ke aplikasi Belajar Bahasa Inggris bareng Qori"
+            className="btn flex min-h-[56px] items-center gap-2 border-2 border-[#f3c48f] bg-[#fff7ec] px-2.5 py-1 text-left [@media(max-height:640px)]:min-h-[50px]"
+            style={{ boxShadow: "0 3px 0 #f3c48f" }}>
+            <img src={qori} alt="Qori, maskot Belajar Bahasa Inggris" width={40} height={40} decoding="async" draggable={false} className="h-10 w-10 shrink-0 object-contain [@media(max-height:640px)]:h-9 [@media(max-height:640px)]:w-9" />
+            <span className="min-w-0">
+              <span className="block whitespace-nowrap font-display text-[14px] font-extrabold leading-tight text-[#8a4b00]">Bahasa Inggris</span>
+              <span className="block text-[11.5px] font-bold leading-tight text-[#a06a2c]">bareng Qori ›</span>
+            </span>
+          </a>
+          <a href="https://belajar-public-speaking-id.vercel.app" target="_blank" rel="noreferrer"
+            aria-label="Pindah ke aplikasi Belajar Public Speaking bareng Bibo"
+            className="btn flex min-h-[56px] items-center gap-2 border-2 border-[#c7d2fe] bg-[#eef2ff] px-2.5 py-1 text-left [@media(max-height:640px)]:min-h-[50px]"
+            style={{ boxShadow: "0 3px 0 #c7d2fe" }}>
+            <img src={bibo} alt="Bibo, maskot Belajar Public Speaking" width={40} height={40} decoding="async" draggable={false} className="h-10 w-10 shrink-0 object-contain [@media(max-height:640px)]:h-9 [@media(max-height:640px)]:w-9" />
+            <span className="min-w-0">
+              <span className="block whitespace-nowrap font-display text-[14px] font-extrabold leading-tight text-[#312e81]">Public Speaking</span>
+              <span className="block text-[11.5px] font-bold leading-tight text-[#4338ca]">bareng Bibo ›</span>
+            </span>
+          </a>
+        </div>
+      )}
 
       <nav className="pb-safe grid grid-cols-5 border-t-2 px-2 pt-1.5" style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label="Menu utama">
         {([["beranda", "home", "Beranda"], ["peta", "map", "Kurikulum"], ["kuliah", "grad", "Kuliah"], ["jurnal", "book", "Jurnal"], ["profil", "user", "Profil"]] as const).map(([id, icon, label]) => (
