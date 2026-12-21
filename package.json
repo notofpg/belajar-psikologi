@@ -1,0 +1,36 @@
+{
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "description": "Belajar Psikologi — kuliah psikologi dan stoik dari dasar bersama Saka si serigala: 14 bab, video kuliah, latihan variasi, praktikum, studi kasus, praktek, ujian, transkrip. PWA mandiri, progres hanya di Chrome pengguna, Saka memakai API key milik pengguna atau mode lokal.",
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.6.3",
+    "vite": "^6.4.6"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "belajar-psikologi",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "icons": "node scripts/generate-icons.mjs",
+    "prebuild": "node scripts/generate-icons.mjs",
+    "predev": "node scripts/generate-icons.mjs",
+    "preview": "vite preview --port 4174",
+    "test": "tsx --test tests/core.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

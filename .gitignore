@@ -1,0 +1,55 @@
+# Belajar Psikologi — yang TIDAK boleh diunggah ke GitHub.
+# Rahasia, data pengguna, dan hasil build tidak ikut.
+
+# --- Rahasia ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*
+*secret*
+id_rsa*
+.netrc
+.vercel/
+.npmrc
+.envrc
+*.keystore
+*.jks
+service-account*.json
+*.local
+
+# --- Dependensi & hasil build ---
+node_modules/
+dist/
+*.zip
+.vite/
+*.tsbuildinfo
+coverage/
+
+# --- Data pengguna (seharusnya tidak pernah ada di repo) ---
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+blobs/
+
+# --- Log & file sementara ---
+*.log
+.DS_Store
+Thumbs.db
+*.tmp
+*.temp
+tmp/
+temp/
+
+# --- Editor ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# --- Ikon PWA dibuat otomatis dari scripts/generate-icons.mjs ---
+public/icons/*.png

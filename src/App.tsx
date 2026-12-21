@@ -1,0 +1,775 @@
+// File asli Muse Space belajar-psikologi (satu sumber). Adaptasi website
+// hanya: api lokal Chrome (./api), gambar karakter teks (./characters-data),
+// dan panel API key Saka di Profil. Tampilan/fitur tidak digambar ulang.
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, FIELDS, type ApiResponse } from "./api";
+import { CHAPTERS, SAKA_LINES, TOTAL_LESSONS, lessonId, type Chapter, type Lesson, type Quiz } from "./curriculum";
+import { KuliahTab } from "./Kuliah";
+import { SakaSettings } from "./SakaSettings";
+import { clearOwnMusic, loadOwnMusic, musicOn, onMusicChange, pop, refreshMusicSource, saveOwnMusic, setMusic, setSound, soundOn } from "./music";
+import { sakaImg as saka, sakaTenangImg as sakaTenang, naraImg as nara, kamuCowokImg as kamuCowok, kamuCewekImg as kamuCewek } from "./characters-data";
+
+
+type State = ApiResponse<typeof api, "getState">;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const shuffle = <T,>(a: T[]) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j] as T, r[i] as T]; } return r; };
+const EMOTIONS = ["Tenang", "Senang", "Cemas", "Marah", "Sedih", "Iri", "Malas", "Lelah", "Bangga", "Biasa saja"];
+const THEMES = [
+  { id: "ungu", name: "Ungu Saka", price: 0, bg: "linear-gradient(160deg,#a583ec,#6d4bc4)" },
+  { id: "senja", name: "Senja", price: 60, bg: "linear-gradient(160deg,#ffb35c,#e05f6e)" },
+  { id: "hutan", name: "Hutan Tenang", price: 60, bg: "linear-gradient(160deg,#4fc38a,#147a5e)" },
+  { id: "bulan", name: "Malam Bulan", price: 120, bg: "linear-gradient(160deg,#3b4a8f,#191427)" },
+] as const;
+
+function streakOf(s: State) {
+  const days = new Set([...s.completions, ...s.journal, ...s.practice, ...s.exams, ...s.records].map((r) => r.localDate));
+  let n = 0; const d = new Date();
+  if (!days.has(today())) d.setDate(d.getDate() - 1);
+  for (;;) {
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (!days.has(k)) break; n++; d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+function nextLesson(s: State) {
+  const done = new Set(s.completions.map((c) => c.lessonId));
+  for (let ci = 0; ci < CHAPTERS.length; ci++)
+    for (let li = 0; li < (CHAPTERS[ci]?.lessons.length ?? 0); li++)
+      if (!done.has(lessonId(ci, li))) return { ci, li };
+  return null;
+}
+
+const PATHS: Record<string, string> = {
+  home: "M3 11 12 3l9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z",
+  map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 2.2 6 2v11.6l-6-2V6.2z",
+  book: "M5 3h13a1 1 0 0 1 1 1v17H6a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2zm1 16h11v2H6z",
+  user: "M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z",
+  music: "M9 18V6l10-2v11.5a3.5 3.5 0 1 1-2-3.2V6.4L11 8v10.5A3.5 3.5 0 1 1 9 15.3z",
+  flame: "M12 2s5 4.5 5 9.5c0 1.7-.7 3-1.7 4C15.6 14 16 12.5 15.5 10 14 11.5 13 12 13 14a2.5 2.5 0 0 1-5 0c0-1 .5-2 1-3C7.5 12.5 7 14 7 15.5A6.5 6.5 0 0 0 13.5 22 7 7 0 0 0 20 15c0-6-5-9-8-13z",
+  check: "M9.5 16.2 5 11.7l-1.8 1.8 6.3 6.3L21 8.3 19.2 6.5z",
+  x: "M6 5l6 6 6-6 1.5 1.5L13.5 12.5l6 6L18 20l-6-6-6 6-1.5-1.5 6-6-6-6z",
+  star: "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z",
+  grad: "M12 4 1 9l11 5 9-4.1V17h2V9zM6 12.5V17c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5l-6 2.7z",
+  heart: "M12 21S3 15.5 3 9.3C3 6 5.4 4 8 4c1.7 0 3.2.9 4 2.2C12.8 4.9 14.3 4 16 4c2.6 0 5 2 5 5.3C21 15.5 12 21 12 21z",
+};
+export const Icon = ({ n, s = 22 }: { n: string; s?: number }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d={PATHS[n]} /></svg>
+);
+export const Coin = ({ s = 20 }: { s?: number }) => (
+  <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-full font-black text-[#8a6100]"
+    style={{ width: s, height: s, fontSize: s * 0.62, background: "radial-gradient(circle at 35% 30%,#ffe27a,#ffc800 60%,#e0a800)", boxShadow: "inset 0 0 0 2px #e0a800" }}>S</span>
+);
+
+export function Avatar({ src, name, size = 84, className = "" }: { src: string; name: string; size?: number; className?: string }) {
+  return (
+    <figure className={`flex shrink-0 flex-col items-center ${className}`} style={{ width: size }}>
+      <img src={src} alt={name} width={size} height={size} className="object-contain" style={{ width: size, height: size }} draggable={false} />
+      <figcaption className="font-display text-xs font-extrabold" style={{ color: "var(--dim)" }}>{name}</figcaption>
+    </figure>
+  );
+}
+export function Say({ src, name, children, size = 76 }: { src: string; name: string; children: React.ReactNode; size?: number }) {
+  return (
+    <div className="flex items-start gap-2">
+      <Avatar src={src} name={name} size={size} />
+      <div className="bubble card mt-1 min-w-0 flex-1 px-4 py-3 text-[15px] font-semibold leading-snug">{children}</div>
+    </div>
+  );
+}
+
+export function Breathing({ onDone }: { onDone?: () => void }) {
+  const [phase, setPhase] = useState(-1);
+  const [secs, setSecs] = useState(0);
+  const labels = ["Tarik napas…", "Tahan…", "Buang pelan…", "Tahan…"];
+  useEffect(() => {
+    if (phase < 0) return;
+    const t = setInterval(() => setSecs((v) => {
+      if (v + 1 >= 64) { setPhase(-1); pop("win"); onDone?.(); return 0; }
+      setPhase(Math.floor((v + 1) / 4) % 4); return v + 1;
+    }), 1000);
+    return () => clearInterval(t);
+  }, [phase >= 0]); // eslint-disable-line
+  const big = phase === 0 || phase === 1;
+  return (
+    <div className="flex flex-col items-center gap-3 py-2">
+      <div aria-hidden className="flex items-center justify-center rounded-full text-center font-display font-extrabold text-white"
+        style={{ width: 132, height: 132, background: "radial-gradient(circle at 38% 32%,#c4aef7,#9069e0 65%,#6d4bc4)",
+          transform: phase < 0 ? "scale(.82)" : big ? "scale(1.12)" : "scale(.78)",
+          transition: "transform 3.9s ease-in-out" }}>
+        <span className="px-3 text-sm">{phase < 0 ? "Napas 1 menit" : labels[phase]}</span>
+      </div>
+      {phase < 0
+        ? <button className="btn btn-soft px-5 py-2" onClick={() => { setSecs(0); setPhase(0); }}>Mulai napas kotak</button>
+        : <button className="btn btn-soft px-5 py-2" onClick={() => setPhase(-1)}>Berhenti ({64 - secs} detik lagi)</button>}
+      <p className="text-center text-xs font-semibold" style={{ color: "var(--dim)" }}>Tarik 4 · tahan 4 · buang 4 · tahan 4. Badan yang tenang menenangkan pikiran.</p>
+    </div>
+  );
+}
+
+function QuizStep({ quiz, onAnswer }: { quiz: Quiz; onAnswer: (ok: boolean) => void }) {
+  const options = useMemo(() => shuffle(quiz.o.map((text, i) => ({ text, ok: i === quiz.a }))), [quiz]);
+  const [picked, setPicked] = useState<number | null>(null);
+  return (
+    <div className="flex flex-col gap-3">
+      <Say src={saka} name="Saka">{quiz.q}</Say>
+      <div className="mt-1 flex flex-col gap-2.5">
+        {options.map((o, i) => {
+          const state = picked === null ? "" : o.ok ? "good" : i === picked ? "bad" : "dim";
+          return (
+            <button key={o.text} disabled={picked !== null}
+              className="btn px-4 py-3 text-left text-[15px] font-bold"
+              style={state === "good" ? { background: "var(--good-bg)", color: "var(--good-text)", border: "2px solid var(--green)", boxShadow: "0 3px 0 var(--green-dark)" }
+                : state === "bad" ? { background: "var(--bad-bg)", color: "var(--bad-text)", border: "2px solid var(--red)", boxShadow: "0 3px 0 var(--red)" }
+                : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)", opacity: state === "dim" ? 0.55 : 1 }}
+              onClick={() => { setPicked(i); pop(o.ok ? "good" : "bad"); onAnswer(o.ok); }}>
+              {o.text}
+            </button>
+          );
+        })}
+      </div>
+      {picked !== null && (
+        <div className="rounded-2xl px-4 py-3 text-sm font-bold" role="status"
+          style={{ background: options[picked]?.ok ? "var(--good-bg)" : "var(--info-bg)", color: options[picked]?.ok ? "var(--good-text)" : "var(--info-text)" }}>
+          {options[picked]?.ok ? "Betul! " : "Belum tepat, dan itu bagian dari belajar. "}{quiz.why}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Runner({ title, color, steps, onClose }: {
+  title: string; color: string; onClose: () => void;
+  steps: { node: React.ReactNode; canNext: boolean; nextLabel?: string; onNext?: () => void; hideNext?: boolean }[];
+}) {
+  const [i, setI] = useState(0);
+  const step = steps[Math.min(i, steps.length - 1)];
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); }, [i]);
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col" style={{ background: "var(--bg)" }}>
+      <div className="pt-safe mx-auto flex w-full max-w-xl items-center gap-3 px-4 pb-2 pt-3">
+        <button aria-label="Tutup pelajaran" className="btn btn-soft flex h-10 w-10 items-center justify-center" onClick={onClose}><Icon n="x" s={18} /></button>
+        <div className="h-4 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface2)" }} role="progressbar" aria-valuenow={i + 1} aria-valuemax={steps.length} aria-label="Kemajuan pelajaran">
+          <div className="h-full rounded-full transition-all duration-300" style={{ width: `${((i + 1) / steps.length) * 100}%`, background: color }} />
+        </div>
+        <span className="font-display text-sm font-extrabold" style={{ color: "var(--dim)" }}>{i + 1}/{steps.length}</span>
+      </div>
+      <p className="mx-auto w-full max-w-xl px-4 font-display text-sm font-extrabold" style={{ color: "var(--dim)" }}>{title}</p>
+      <div ref={scrollRef} className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-4 py-3">{step?.node}</div>
+      {!step?.hideNext && (
+        <div className="pb-safe mx-auto w-full max-w-xl px-4 pb-4 pt-2">
+          <button className="btn btn-main w-full py-3.5 text-lg disabled:opacity-40" disabled={!step?.canNext}
+            onClick={() => { pop("tap"); step?.onNext?.(); if (i < steps.length - 1) setI(i + 1); }}>
+            {step?.nextLabel ?? "LANJUT"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function JournalForm({ prompt, onSave, saving }: { prompt: string; onSave: (e: string, i: number, t: string) => void; saving?: boolean }) {
+  const [emotion, setEmotion] = useState("Tenang");
+  const [intensity, setIntensity] = useState(5);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState("");
+  return (
+    <div className="flex flex-col gap-3">
+      <Say src={sakaTenang} name="Saka">{prompt}</Say>
+      <p className="font-display text-sm font-extrabold">Perasaanmu sekarang?</p>
+      <div className="flex flex-wrap gap-2">
+        {EMOTIONS.map((e) => (
+          <button key={e} aria-pressed={emotion === e} onClick={() => { setEmotion(e); pop(); }}
+            className="btn px-3.5 py-1.5 text-sm"
+            style={emotion === e ? { background: "var(--accent)", color: "#fff", boxShadow: "0 3px 0 var(--accent-dark)" }
+              : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)" }}>{e}</button>
+        ))}
+      </div>
+      <label className="font-display text-sm font-extrabold" htmlFor="intensity">Seberapa kuat? {intensity}/10</label>
+      <input id="intensity" type="range" min={1} max={10} value={intensity} onChange={(e) => setIntensity(Number(e.target.value))} className="w-full accent-[#9069e0]" />
+      <textarea aria-label="Tulisan jurnal" value={text} onChange={(e) => setText(e.target.value)} rows={4} {...FIELDS.addJournal.text}
+        placeholder="Tulis jujur saja, satu menit. Tidak dinilai, tidak ditunjukkan siapa pun."
+        className="card w-full px-4 py-3 font-semibold outline-none" />
+      {err && <p className="text-sm font-bold" style={{ color: "var(--red)" }}>{err}</p>}
+      <button className="btn btn-green py-3 text-base disabled:opacity-50" disabled={saving}
+        onClick={() => { if (!text.trim()) { setErr("Tulis dulu satu kalimat saja, sekecil apa pun."); return; } onSave(emotion, intensity, text.trim()); }}>
+        Simpan jurnal
+      </button>
+    </div>
+  );
+}
+
+function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; character: string; onClose: () => void }) {
+  const chapter = CHAPTERS[ci] as Chapter;
+  const lesson = chapter.lessons[li] as Lesson;
+  const id = lessonId(ci, li);
+  const qc = useQueryClient();
+  const [answers, setAnswers] = useState<(boolean | null)[]>([null, null]);
+  const [practiced, setPracticed] = useState<boolean | null>(null);
+  const [journalDone, setJournalDone] = useState(false);
+  const [result, setResult] = useState<{ coins: number; first: boolean } | null>(null);
+  const kamu = character === "cewek" ? kamuCewek : kamuCowok;
+  const score = answers.filter(Boolean).length;
+
+  const finish = useMutation({
+    mutationFn: () => api.completeLesson({ lessonId: id, score, total: 2, localDate: today() }),
+    onSuccess: (r) => { setResult({ coins: r.coinsEarned, first: r.firstTime }); pop("win"); qc.invalidateQueries({ queryKey: ["state"] }); },
+    onError: () => setResult({ coins: 0, first: false }),
+  });
+  const saveJournal = useMutation({
+    mutationFn: (v: { e: string; i: number; t: string }) =>
+      api.addJournal({ lessonId: id, emotion: v.e, intensity: v.i, text: v.t, localDate: today() }),
+    onSuccess: () => { setJournalDone(true); qc.invalidateQueries({ queryKey: ["state"] }); },
+    onError: () => {},
+  });
+
+  const kindColor = lesson.kind === "Fakta ilmiah" ? "#1899d6" : lesson.kind === "Teori" ? "#e07f00" : lesson.kind === "Filsafat stoik" ? "#6d4bc4" : "#46a302";
+  return (
+    <Runner title={`${chapter.title} · Pelajaran ${li + 1} dari ${chapter.lessons.length}`} color={chapter.color} onClose={onClose} steps={[
+      { canNext: true, node: (
+        <div className="flex flex-col gap-4">
+          <div>
+            <span className="rounded-full px-3 py-1 font-display text-xs font-extrabold text-white" style={{ background: kindColor }}>{lesson.kind}</span>
+            <h2 className="mt-2 font-display text-3xl font-extrabold leading-tight">{lesson.t}</h2>
+          </div>
+          <Say src={saka} name="Saka" size={88}>{lesson.materi[0]}</Say>
+          <div className="card px-4 py-3.5 text-[15px] font-semibold leading-relaxed">{lesson.materi[1]}</div>
+          <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>
+            {lesson.kind === "Fakta ilmiah" ? "Label Fakta = didukung riset yang kuat." : lesson.kind === "Teori" ? "Label Teori = kerangka para ahli; berguna, sebagian masih diperdebatkan." : lesson.kind === "Filsafat stoik" ? "Label Filsafat = pendapat stoik berumur dua ribu tahun, bukan hasil laboratorium." : "Label Keterampilan = latihan praktis yang bisa kamu pakai hari ini."}
+          </p>
+        </div>) },
+      { canNext: true, node: (
+        <div className="flex flex-col gap-4">
+          <h2 className="font-display text-2xl font-extrabold">Di hidup nyata</h2>
+          <Say src={nara} name="Nara" size={84}>{lesson.cerita}</Say>
+          <Say src={saka} name="Saka" size={84}>{lesson.jawab}</Say>
+          <Say src={kamu} name="Kamu" size={72}>Oke. Sekarang uji pemahamanku, Saka.</Say>
+        </div>) },
+      { canNext: answers[0] !== null, node: <QuizStep key="q0" quiz={lesson.kuis[0]} onAnswer={(ok) => setAnswers((a) => [ok, a[1] ?? null])} /> },
+      { canNext: answers[1] !== null, node: <QuizStep key="q1" quiz={lesson.kuis[1]} onAnswer={(ok) => setAnswers((a) => [a[0] ?? null, ok])} /> },
+      { canNext: practiced !== null, node: (
+        <div className="flex flex-col gap-3">
+          <h2 className="font-display text-2xl font-extrabold">Latihan nyata · 5 menit</h2>
+          <Say src={saka} name="Saka" size={84}>{lesson.praktik}</Say>
+          <Breathing />
+          <div className="grid grid-cols-2 gap-2.5">
+            <button className="btn btn-green py-3" aria-pressed={practiced === true}
+              onClick={() => { setPracticed(true); pop("good"); void api.markPractice({ lessonId: id, localDate: today() }).then(() => qc.invalidateQueries({ queryKey: ["state"] })).catch(() => {}); }}>
+              Sudah kulakukan
+            </button>
+            <button className="btn btn-soft py-3" aria-pressed={practiced === false} onClick={() => { setPracticed(false); pop(); }}>
+              Nanti hari ini
+            </button>
+          </div>
+          {practiced === false && <p className="text-center text-sm font-bold" style={{ color: "var(--dim)" }}>Boleh. Latihannya menunggumu di Beranda hari ini.</p>}
+        </div>) },
+      { canNext: journalDone, nextLabel: "LIHAT HASIL", onNext: () => { if (!result) finish.mutate(); }, node: (
+        <div className="flex flex-col gap-3">
+          <h2 className="font-display text-2xl font-extrabold">Jurnal 1 menit</h2>
+          {journalDone
+            ? <Say src={sakaTenang} name="Saka" size={96}>Tersimpan. Yang keluar dari kepala ke kata-kata biasanya mengecil. Lanjut ke hasilmu.</Say>
+            : <>
+                <JournalForm prompt={lesson.jurnal} saving={saveJournal.isPending}
+                  onSave={(e, i, t) => saveJournal.mutate({ e, i, t })} />
+                <button className="py-1 text-sm font-extrabold underline" style={{ color: "var(--dim)" }} onClick={() => setJournalDone(true)}>
+                  Lewati jurnal kali ini
+                </button>
+              </>}
+        </div>) },
+      { canNext: true, hideNext: true, node: (
+        <div className="flex flex-col items-center gap-3 pt-4 text-center">
+          <img src={sakaTenang} alt="Saka si serigala duduk tenang" className="celebrate h-40 w-40 object-contain" />
+          <h2 className="font-display text-3xl font-extrabold">{score === 2 ? "Jernih sekali!" : score === 1 ? "Bagus, satu langkah lagi" : "Selesai — dan itu yang penting"}</h2>
+          <p className="max-w-sm font-semibold" style={{ color: "var(--dim)" }}>
+            {lesson.t} selesai. Kuis {score} dari 2. {practiced ? "Latihan nyatanya juga sudah kamu lakukan." : "Latihan nyatanya masih menunggumu hari ini."}
+          </p>
+          {result && result.coins > 0 && (
+            <div className="card flex items-center gap-2 px-5 py-3 font-display text-xl font-extrabold"><Coin s={26} /> +{result.coins} koin</div>
+          )}
+          {result && !result.first && <p className="text-sm font-bold" style={{ color: "var(--dim)" }}>Pengulangan tidak memberi koin lagi, tapi ingatanmu yang menguat.</p>}
+          <button className="btn btn-main mt-2 w-full max-w-sm py-3.5 text-lg" onClick={onClose}>SELESAI</button>
+        </div>) },
+    ]} />
+  );
+}
+
+function ExamRunner({ ci, onClose }: { ci: number; onClose: () => void }) {
+  const chapter = CHAPTERS[ci] as Chapter;
+  const qc = useQueryClient();
+  const questions = useMemo(() => shuffle(chapter.lessons.flatMap((l) => l.kuis)), [chapter]);
+  const [answers, setAnswers] = useState<(boolean | null)[]>(() => questions.map(() => null));
+  const [result, setResult] = useState<{ coins: number; passed: boolean } | null>(null);
+  const score = answers.filter(Boolean).length;
+  const record = useMutation({
+    mutationFn: () => api.recordExam({ chapterId: chapter.id, score, total: questions.length, localDate: today() }),
+    onSuccess: (r) => { setResult({ coins: r.coinsEarned, passed: r.passed }); pop(r.passed ? "win" : "tap"); qc.invalidateQueries({ queryKey: ["state"] }); },
+    onError: () => setResult({ coins: 0, passed: score / questions.length >= 0.7 }),
+  });
+  return (
+    <Runner title={`Ujian pengulangan · ${chapter.title}`} color={chapter.color} onClose={onClose} steps={[
+      { canNext: true, nextLabel: "MULAI UJIAN", node: (
+        <div className="flex flex-col gap-4">
+          <h2 className="font-display text-3xl font-extrabold">Ujian {chapter.title}</h2>
+          <Say src={saka} name="Saka" size={92}>
+            {questions.length} soal dari bab ini, diacak. Ini bukan untuk menghakimimu — menguji diri adalah cara terkuat membuat ingatan nempel. Lulus di 70%, boleh diulang kapan saja.
+          </Say>
+        </div>) },
+      ...questions.map((quiz, qi) => ({
+        canNext: answers[qi] !== null,
+        nextLabel: qi === questions.length - 1 ? "LIHAT HASIL" : "LANJUT",
+        onNext: qi === questions.length - 1 ? () => { if (!result) record.mutate(); } : undefined,
+        node: <QuizStep key={quiz.q} quiz={quiz} onAnswer={(ok) => setAnswers((a) => a.map((v, i) => (i === qi ? ok : v)))} />,
+      })),
+      { canNext: true, hideNext: true, node: (
+        <div className="flex flex-col items-center gap-3 pt-4 text-center">
+          <img src={result?.passed ? saka : sakaTenang} alt="Saka si serigala" className="celebrate h-40 w-40 object-contain" />
+          <h2 className="font-display text-3xl font-extrabold">{score} dari {questions.length}</h2>
+          <p className="max-w-sm font-semibold" style={{ color: "var(--dim)" }}>
+            {result?.passed ? `Lulus bab ${chapter.title}. Ilmu ini sekarang punyamu, bukan cuma pernah dibaca.` : "Belum 70%, dan itu data yang berguna: ulangi pelajarannya pelan-pelan, lalu coba lagi. Tidak ada yang dikunci."}
+          </p>
+          {result && result.coins > 0 && <div className="card flex items-center gap-2 px-5 py-3 font-display text-xl font-extrabold"><Coin s={26} /> +{result.coins} koin</div>}
+          <button className="btn btn-main mt-2 w-full max-w-sm py-3.5 text-lg" onClick={onClose}>SELESAI</button>
+        </div>) },
+    ]} />
+  );
+}
+
+export function App() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
+  const [tab, setTab] = useState<"beranda" | "peta" | "kuliah" | "jurnal" | "profil">("beranda");
+  const [open, setOpen] = useState<{ ci: number; li: number } | null>(null);
+  const [exam, setExam] = useState<number | null>(null);
+  const [breathing, setBreathing] = useState(false);
+  useSyncExternalStore(onMusicChange, () => `${musicOn}-${soundOn}`);
+
+  if (q.isPending) return (
+    <div className="flex min-h-dvh-safe flex-col items-center justify-center gap-3" style={{ background: "var(--bg)" }}>
+      <img src={sakaTenang} alt="Saka si serigala" className="h-32 w-32 object-contain" />
+      <p className="font-display font-extrabold" style={{ color: "var(--dim)" }}>Saka sedang menyiapkan kelasmu…</p>
+    </div>
+  );
+  if (q.error || !q.data) return (
+    <div className="flex min-h-dvh-safe flex-col items-center justify-center gap-3 px-6 text-center" style={{ background: "var(--bg)" }}>
+      <img src={saka} alt="Saka si serigala" className="h-28 w-28 object-contain" />
+      <p className="font-display text-xl font-extrabold">Kelasnya belum bisa dibuka</p>
+      <p className="text-sm font-semibold" style={{ color: "var(--dim)" }}>Progresmu aman. Coba lagi sebentar lagi.</p>
+      <button className="btn btn-main px-6 py-3" onClick={() => q.refetch()}>Coba lagi</button>
+    </div>
+  );
+  const s = q.data;
+  if (!s.profile.onboarded) return <Welcome onDone={() => qc.invalidateQueries({ queryKey: ["state"] })} />;
+
+  const next = nextLesson(s);
+  const done = new Set(s.completions.map((c) => c.lessonId));
+  const streak = streakOf(s);
+  const theme = THEMES.find((t) => t.id === s.profile.theme) ?? THEMES[0];
+  const kamu = s.profile.character === "cewek" ? kamuCewek : kamuCowok;
+  const line = SAKA_LINES[new Date().getDate() % SAKA_LINES.length];
+  const practicedToday = s.practice.some((p) => p.localDate === today());
+
+  return (
+    <div className="mx-auto flex h-dvh-safe w-full max-w-xl flex-col" style={{ background: "var(--bg)" }}>
+      <header className="pt-safe flex items-center gap-2 px-4 pb-1.5 pt-2.5">
+        <span className="flex items-center gap-1.5 font-display text-lg font-extrabold" aria-label={`${s.profile.coins} koin`}><Coin />{s.profile.coins}</span>
+        <span className="ml-2 flex items-center gap-1 font-display text-lg font-extrabold" style={{ color: streak ? "#ff9600" : "var(--dim)" }} aria-label={`Runtutan ${streak} hari`}>
+          <Icon n="flame" s={20} />{streak}
+        </span>
+        <span className="flex-1" />
+        <button aria-label={musicOn ? "Matikan musik latar" : "Nyalakan musik latar"} aria-pressed={musicOn}
+          className="btn btn-soft flex h-10 items-center gap-1.5 px-3 text-sm"
+          style={musicOn ? { color: "var(--accent-dark)", borderColor: "var(--accent)" } : undefined}
+          onClick={() => void setMusic(!musicOn)}>
+          <Icon n="music" s={18} />{musicOn ? "Musik nyala" : "Musik"}
+        </button>
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
+        {tab === "beranda" && (
+          <div className="flex min-h-full flex-col gap-2">
+            <section className="relative overflow-hidden rounded-3xl px-4 pb-2.5 pt-2.5 text-white" style={{ background: theme.bg }}>
+              <div className="flex items-center gap-3">
+                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[68px] w-[68px] shrink-0 object-contain" />
+                <div className="min-w-0">
+                  <p className="font-display text-xs font-extrabold opacity-85">Saka · guru psikologimu</p>
+                  <p className="font-display text-[15px] font-extrabold leading-snug">{s.profile.name ? `Halo, ${s.profile.name}. ` : ""}{line}</p>
+                </div>
+              </div>
+              <div className="mt-1 flex items-center gap-2 text-xs font-extrabold">
+                <div className="h-3 flex-1 overflow-hidden rounded-full bg-black/25">
+                  <div className="h-full rounded-full bg-[#ffc800]" style={{ width: `${(s.completions.length / TOTAL_LESSONS) * 100}%` }} />
+                </div>
+                {s.completions.length}/{TOTAL_LESSONS} pelajaran
+              </div>
+            </section>
+
+            {next ? (
+              <section className="card px-4 py-3">
+                <p className="text-xs font-black uppercase tracking-wide" style={{ color: CHAPTERS[next.ci]?.dark }}>
+                  {CHAPTERS[next.ci]?.semester} · {CHAPTERS[next.ci]?.title}
+                </p>
+                <h1 className="mt-0.5 font-display text-[22px] font-extrabold leading-tight">{CHAPTERS[next.ci]?.lessons[next.li]?.t}</h1>
+                <p className="mt-0.5 text-[13px] font-semibold" style={{ color: "var(--dim)" }}>
+                  Pelajaran {next.li + 1}/{CHAPTERS[next.ci]?.lessons.length} · latihan 5 menit · jurnal 1 menit
+                </p>
+                <button className="btn btn-main mt-2.5 w-full py-3 text-lg" onClick={() => { pop(); setOpen(next); }}>
+                  {s.completions.length ? "LANJUT MAIN" : "MULAI BELAJAR"}
+                </button>
+              </section>
+            ) : (
+              <section className="card px-4 py-4 text-center">
+                <img src={sakaTenang} alt="Saka tenang" className="mx-auto h-24 w-24 object-contain" />
+                <h1 className="font-display text-2xl font-extrabold">Semua bab selesai. Kamu lulus, sungguhan.</h1>
+                <p className="mt-1 text-sm font-semibold" style={{ color: "var(--dim)" }}>Sekarang yang dijaga sistem hariannya: ujian pengulangan, jurnal, dan malam yang kamu menangkan.</p>
+                <button className="btn btn-main mt-3 w-full py-3.5 text-lg" onClick={() => setTab("peta")}>ULANGI UJIAN BAB</button>
+              </section>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button className="btn btn-soft flex flex-col items-start px-3.5 py-1.5 text-left" onClick={() => { pop(); setBreathing(true); }}>
+                <span className="font-display text-base font-extrabold">Napas 1 menit</span>
+                <span className="text-xs font-bold" style={{ color: "var(--dim)" }}>Jeda sebelum reaksi</span>
+              </button>
+              <button className="btn btn-soft flex flex-col items-start px-3.5 py-1.5 text-left" onClick={() => { pop(); setTab("jurnal"); }}>
+                <span className="font-display text-base font-extrabold">Jurnal emosi</span>
+                <span className="text-xs font-bold" style={{ color: "var(--dim)" }}>{s.journal.some((j) => j.localDate === today()) ? "Hari ini sudah menulis" : "Satu menit, jujur saja"}</span>
+              </button>
+            </div>
+            <button className="btn flex w-full items-center gap-3 px-4 py-2 text-left text-white"
+              style={{ background: "linear-gradient(120deg,#6d4bc4,#9069e0)", boxShadow: "0 4px 0 #4a2f8f" }}
+              onClick={() => { pop(); setTab("kuliah"); }}>
+              <Icon n="grad" s={30} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-[17px] font-extrabold leading-tight">Ruang Kuliah Lengkap</span>
+                <span className="text-xs font-bold opacity-90">Video · latihan variasi · lab · UTS/UAS</span>
+              </span>
+              <span aria-hidden className="font-display text-2xl font-extrabold">›</span>
+            </button>
+            <p className="flex items-center justify-center gap-2 text-center text-xs font-extrabold" style={{ color: practicedToday ? "var(--green-dark)" : "var(--dim)" }}>
+              {practicedToday ? <><Icon n="check" s={17} /> Latihan nyata hari ini sudah dilakukan</> : "Latihan nyata hari ini ada di pelajaran berikutnya"}
+            </p>
+          </div>
+        )}
+
+        {tab === "peta" && <PathMap s={s} done={done} next={next} onLesson={(ci, li) => setOpen({ ci, li })} onExam={setExam} />}
+        {tab === "kuliah" && <KuliahTab s={s} onLesson={(ci, li) => setOpen({ ci, li })} onBreathing={() => setBreathing(true)} onJournal={() => setTab("jurnal")} />}
+        {tab === "jurnal" && <JournalTab s={s} />}
+        {tab === "profil" && <ProfileTab s={s} kamu={kamu} streak={streak} />}
+      </main>
+
+      <nav className="pb-safe grid grid-cols-5 border-t-2 px-2 pt-1.5" style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label="Menu utama">
+        {([["beranda", "home", "Beranda"], ["peta", "map", "Peta"], ["kuliah", "grad", "Kuliah"], ["jurnal", "book", "Jurnal"], ["profil", "user", "Profil"]] as const).map(([id, icon, label]) => (
+          <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => { pop(); setTab(id); }}
+            className="flex flex-col items-center gap-0.5 rounded-2xl py-1.5 font-display text-xs font-extrabold"
+            style={tab === id ? { color: "var(--accent-dark)", background: "var(--info-bg)" } : { color: "var(--dim)" }}>
+            <Icon n={icon} s={24} />{label}
+          </button>
+        ))}
+      </nav>
+
+      {breathing && (
+        <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-2 px-6" style={{ background: "var(--bg)" }} role="dialog" aria-label="Latihan napas">
+          <img src={sakaTenang} alt="Saka duduk tenang" className="h-28 w-28 object-contain" />
+          <Breathing />
+          <button className="btn btn-main mt-2 px-8 py-3" onClick={() => setBreathing(false)}>SELESAI</button>
+        </div>
+      )}
+      {open && <LessonRunner ci={open.ci} li={open.li} character={s.profile.character} onClose={() => setOpen(null)} />}
+      {exam !== null && <ExamRunner ci={exam} onClose={() => setExam(null)} />}
+    </div>
+  );
+}
+
+function Welcome({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState("");
+  const [character, setCharacter] = useState<"cowok" | "cewek">("cowok");
+  const save = useMutation({ mutationFn: () => api.saveProfile({ name: name.trim(), character }), onSuccess: onDone, onError: () => {} });
+  return (
+    <div className="mx-auto flex h-dvh-safe w-full max-w-xl flex-col overflow-y-auto px-5 py-3 pb-safe" style={{ background: "var(--bg)" }}>
+      <div className="flex flex-1 flex-col justify-center gap-3">
+        <Say src={saka} name="Saka" size={82}>
+          Halo! Aku <b>Saka</b>, serigala guru psikologimu. Qori mengajar bahasa Inggris, Bibo mengajar bicara. Di sini kita belajar <b>dirimu sendiri</b> — emosi, nafsu, dan cara memegang setirnya.
+        </Say>
+        <div className="card px-4 py-3 text-sm font-semibold leading-relaxed">
+          Seperti kuliah psikologi: {CHAPTERS.length} bab, dari otak sampai stoik. Tiap pelajaran berlabel fakta, teori, atau filsafat. Lima menit sehari cukup.
+        </div>
+        <div>
+          <p className="mb-2 font-display font-extrabold">Karakter Kamu</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {([["cowok", kamuCowok, "Cowok"], ["cewek", kamuCewek, "Cewek"]] as const).map(([id, img, label]) => (
+              <button key={id} aria-pressed={character === id} onClick={() => { setCharacter(id); pop(); }}
+                className="btn flex flex-col items-center py-2"
+                style={character === id ? { background: "var(--info-bg)", border: "3px solid var(--accent)", boxShadow: "0 3px 0 var(--accent-dark)" }
+                  : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)" }}>
+                <img src={img} alt={`Kamu ${label.toLowerCase()}`} className="h-16 w-16 object-contain" />
+                <span className="font-display font-extrabold">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="font-display font-extrabold" htmlFor="nama">Namamu <span className="text-sm" style={{ color: "var(--dim)" }}>(boleh kosong)</span></label>
+        <input id="nama" value={name} onChange={(e) => setName(e.target.value)} {...FIELDS.saveProfile.name} placeholder="Nama panggilanmu"
+          className="card -mt-2 w-full px-4 py-3 font-bold outline-none" />
+        <button className="btn btn-main w-full py-3.5 text-lg disabled:opacity-50" disabled={save.isPending} onClick={() => save.mutate()}>
+          MULAI DARI DASAR
+        </button>
+        <p className="text-center text-xs font-semibold" style={{ color: "var(--dim)" }}>
+          Aplikasi belajar, bukan pengganti psikolog atau terapi. Jalur bantuan ada di Profil.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function PathMap({ s, done, next, onLesson, onExam }: {
+  s: State; done: Set<string>; next: { ci: number; li: number } | null;
+  onLesson: (ci: number, li: number) => void; onExam: (ci: number) => void;
+}) {
+  const currentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { currentRef.current?.scrollIntoView({ block: "center" }); }, []);
+  // Peta bawah ke atas: bab terakhir di puncak, bab 1 di bawah.
+  const order = CHAPTERS.map((c, ci) => ({ c, ci })).reverse();
+  return (
+    <div className="flex flex-col gap-2 py-2">
+      <div className="flex flex-col items-center py-2 text-center">
+        <img src={sakaTenang} alt="Saka di puncak" className="h-24 w-24 object-contain" />
+        <p className="font-display font-extrabold">Puncak: kamu yang pegang setir</p>
+        <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>Semua pelajaran terbuka — koin dan urutan tidak pernah mengunci belajar.</p>
+      </div>
+      {order.map(({ c, ci }) => {
+        const examRow = s.exams.find((e) => e.chapterId === c.id);
+        const passed = examRow && examRow.total > 0 && examRow.bestScore / examRow.total >= 0.7;
+        return (
+          <section key={c.id} aria-label={c.title}>
+            <div className="rounded-3xl px-4 py-3 text-white" style={{ background: c.color, boxShadow: `0 4px 0 ${c.dark}` }}>
+              <p className="text-xs font-black uppercase tracking-wide opacity-85">{c.semester} · Bab {ci + 1}</p>
+              <h2 className="font-display text-xl font-extrabold leading-tight">{c.title}</h2>
+              <p className="text-[13px] font-bold leading-snug opacity-95">{c.desc}</p>
+            </div>
+            <div className="relative flex flex-col-reverse items-center gap-3 py-4">
+              {c.lessons.map((l, li) => {
+                const isDone = done.has(lessonId(ci, li));
+                const isNext = next?.ci === ci && next?.li === li;
+                const offset = [6, -32, -48, -12, 24, 42][li % 6] ?? 0;
+                return (
+                  <div key={l.t} ref={isNext ? currentRef : undefined} className="relative flex items-center gap-3" style={{ transform: `translateX(${offset}px)` }}>
+                    <button onClick={() => { pop(); onLesson(ci, li); }}
+                      aria-label={`${l.t}${isDone ? " (selesai)" : isNext ? " (pelajaran berikutnya)" : ""}`}
+                      className={`btn flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full text-white ${isNext ? "current-node" : ""}`}
+                      style={{ borderRadius: 9999, ...(isDone || isNext ? { background: c.color, boxShadow: `0 6px 0 ${c.dark}` } : { background: "var(--surface2)", color: "var(--dim)", boxShadow: "0 6px 0 var(--border)" }) }}>
+                      {isDone ? <Icon n="check" s={30} /> : <span className="font-display text-xl font-extrabold">{li + 1}</span>}
+                    </button>
+                    <button onClick={() => { pop(); onLesson(ci, li); }} className="max-w-[170px] text-left">
+                      <span className="block font-display text-[15px] font-extrabold leading-tight">{l.t}</span>
+                      <span className="text-xs font-bold" style={{ color: "var(--dim)" }}>{isNext ? "Berikutnya · " : ""}{l.kind}</span>
+                    </button>
+                                      </div>
+                );
+              })}
+            </div>
+            <button onClick={() => { pop(); onExam(ci); }}
+              className="btn btn-soft mb-5 flex w-full items-center justify-center gap-2 py-3"
+              style={passed ? { color: "var(--green-dark)", borderColor: "var(--green)" } : undefined}>
+              <Icon n="star" s={19} />
+              Ujian bab {ci + 1}{examRow ? ` · terbaik ${examRow.bestScore}/${examRow.total}${passed ? " · lulus" : ""}` : " · pengulangan"}
+            </button>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function JournalTab({ s }: { s: State }) {
+  const qc = useQueryClient();
+  const [writing, setWriting] = useState(false);
+  const add = useMutation({
+    mutationFn: (v: { e: string; i: number; t: string }) => api.addJournal({ lessonId: null, emotion: v.e, intensity: v.i, text: v.t, localDate: today() }),
+    onSuccess: () => { setWriting(false); pop("good"); qc.invalidateQueries({ queryKey: ["state"] }); },
+    onError: () => {},
+  });
+  const del = useMutation({ mutationFn: (id: number) => api.deleteJournal({ id }), onSuccess: () => qc.invalidateQueries({ queryKey: ["state"] }), onError: () => {} });
+  return (
+    <div className="flex flex-col gap-3 py-2">
+      {writing ? (
+        <>
+          <JournalForm prompt="Satu menit saja. Apa yang sebenarnya kamu rasakan, dan apa yang terjadi?" saving={add.isPending}
+            onSave={(e, i, t) => add.mutate({ e, i, t })} />
+          <button className="btn btn-soft py-2.5" onClick={() => setWriting(false)}>Batal</button>
+        </>
+      ) : (
+        <>
+          <Say src={sakaTenang} name="Saka" size={80}>
+            {s.journal.length ? "Ini catatanmu. Data kecilmu sendiri lebih jujur dari mood hari ini." : "Belum ada catatan. Jurnal 1 menit pertamamu bisa sekarang — jujur saja, tidak dinilai."}
+          </Say>
+          <button className="btn btn-main w-full py-3.5 text-lg" onClick={() => setWriting(true)}>TULIS JURNAL 1 MENIT</button>
+        </>
+      )}
+      {s.journal.map((j) => (
+        <article key={j.id} className="card px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="rounded-full px-2.5 py-0.5 font-display text-xs font-extrabold" style={{ background: "var(--info-bg)", color: "var(--info-text)" }}>{j.emotion} · {j.intensity}/10</span>
+            <span className="text-xs font-bold" style={{ color: "var(--dim)" }}>
+              {new Date(j.createdAt).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" })} · {new Date(j.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+            <span className="flex-1" />
+            <button aria-label="Hapus catatan jurnal ini" className="flex h-9 w-9 items-center justify-center" style={{ color: "var(--dim)" }} onClick={() => del.mutate(j.id)}><Icon n="x" s={15} /></button>
+          </div>
+          <p className="mt-1.5 whitespace-pre-wrap text-[15px] font-semibold leading-relaxed">{j.text}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function ProfileTab({ s, kamu, streak }: { s: State; kamu: string; streak: number }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState(s.profile.name);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [own, setOwn] = useState<{ name: string; size: number } | null>(null);
+  useEffect(() => { void loadOwnMusic().then((m) => setOwn(m ? { name: m.name, size: m.size } : null)).catch(() => {}); }, []);
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["state"] });
+  const saveProfile = useMutation({
+    mutationFn: (v: { name: string; character: "cowok" | "cewek" }) => api.saveProfile(v),
+    onSuccess: invalidate, onError: () => setMsg("Gagal menyimpan, coba lagi."),
+  });
+  const theme = useMutation({
+    mutationFn: (t: "ungu" | "senja" | "hutan" | "bulan") => api.chooseTheme({ theme: t }),
+    onSuccess: (r) => { setMsg(r.message); if (r.ok) pop("win"); invalidate(); }, onError: () => setMsg("Gagal, coba lagi."),
+  });
+  const reset = useMutation({ mutationFn: () => api.resetAll({}), onSuccess: invalidate, onError: () => setMsg("Gagal mereset, coba lagi.") });
+  const examsPassed = s.exams.filter((e) => e.total > 0 && e.bestScore / e.total >= 0.7).length;
+
+  return (
+    <div className="flex flex-col gap-3 py-2">
+      <section className="card flex items-center gap-3 px-4 py-3">
+        <Avatar src={kamu} name="Kamu" size={84} />
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-2xl font-extrabold leading-tight">{s.profile.name || "Kamu"}</h2>
+          <p className="text-sm font-bold" style={{ color: "var(--dim)" }}>Mahasiswa Saka · {s.completions.length} dari {TOTAL_LESSONS} pelajaran</p>
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-display font-extrabold">
+            <span className="flex items-center gap-1.5"><Coin s={18} />{s.profile.coins}</span>
+            <span className="flex items-center gap-1" style={{ color: "#ff9600" }}><Icon n="flame" s={17} />{streak} hari</span>
+            <span className="flex items-center gap-1" style={{ color: "var(--green-dark)" }}><Icon n="star" s={17} />{examsPassed} ujian lulus</span>
+            <span className="flex items-center gap-1" style={{ color: "var(--dim)" }}><Icon n="book" s={16} />{s.journal.length} jurnal</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="card px-4 py-3.5">
+        <h3 className="font-display text-lg font-extrabold">Karakter dan nama</h3>
+        <div className="mt-2 grid grid-cols-2 gap-2.5">
+          {([["cowok", kamuCowok, "Cowok"], ["cewek", kamuCewek, "Cewek"]] as const).map(([id, img, label]) => (
+            <button key={id} aria-pressed={s.profile.character === id}
+              onClick={() => { pop(); saveProfile.mutate({ name: s.profile.name, character: id }); }}
+              className="btn flex items-center justify-center gap-2 py-1.5"
+              style={s.profile.character === id ? { background: "var(--info-bg)", border: "3px solid var(--accent)" }
+                : { background: "var(--surface)", border: "2px solid var(--border)" }}>
+              <img src={img} alt="" className="h-11 w-11 object-contain" /><span className="font-display font-extrabold">{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-2.5 flex gap-2">
+          <input aria-label="Namamu" value={name} onChange={(e) => setName(e.target.value)} {...FIELDS.saveProfile.name} placeholder="Nama panggilanmu"
+            className="card min-w-0 flex-1 px-3.5 py-2.5 font-bold outline-none" />
+          <button className="btn btn-main px-5" onClick={() => saveProfile.mutate({ name: name.trim(), character: s.profile.character })}>Simpan</button>
+        </div>
+        <p className="mt-1.5 text-xs font-bold" style={{ color: "var(--dim)" }}>Ganti karakter kapan saja, progres tidak hilang.</p>
+      </section>
+
+      <section className="card px-4 py-3.5">
+        <h3 className="font-display text-lg font-extrabold">Tema Beranda</h3>
+        <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>Koin hanya untuk tema. Belajar tidak pernah dikunci koin.</p>
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {THEMES.map((t) => (
+            <button key={t.id} onClick={() => theme.mutate(t.id)} aria-pressed={s.profile.theme === t.id}
+              aria-label={`Tema ${t.name}${s.profile.ownedThemes.includes(t.id) ? "" : `, ${t.price} koin`}`}
+              className="flex flex-col items-center gap-1">
+              <span className="h-14 w-full rounded-2xl" style={{ background: t.bg, outline: s.profile.theme === t.id ? "3px solid var(--accent)" : "2px solid var(--border)", outlineOffset: 2 }} />
+              <span className="text-center font-display text-[11px] font-extrabold leading-tight">{t.name}</span>
+              <span className="flex items-center gap-1 text-[11px] font-black" style={{ color: "var(--dim)" }}>
+                {s.profile.ownedThemes.includes(t.id) ? "Punya" : <><Coin s={12} />{t.price}</>}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="card px-4 py-3.5">
+        <h3 className="font-display text-lg font-extrabold">Musik dan suara</h3>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button className="btn btn-soft px-4 py-2 text-sm" aria-pressed={musicOn} onClick={() => void setMusic(!musicOn)}>
+            Musik latar: {musicOn ? "nyala" : "mati"}
+          </button>
+          <button className="btn btn-soft px-4 py-2 text-sm" aria-pressed={soundOn} onClick={() => { setSound(!soundOn); pop(); }}>
+            Suara ketuk: {soundOn ? "nyala" : "mati"}
+          </button>
+        </div>
+        <p className="mt-2 text-sm font-semibold" style={{ color: "var(--dim)" }}>
+          {own ? `Musik Sendiri: ${own.name} (${(own.size / 1048576).toFixed(1)} MB). Tersimpan hanya di perangkat ini.` : "Musik bawaan: loop tenang ringan. Atau pilih lagumu sendiri — tersimpan hanya di perangkat ini, tidak di-upload ke mana pun."}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <label className="btn btn-soft cursor-pointer px-4 py-2 text-sm">
+            {own ? "Ganti lagu" : "Pilih Musik Sendiri"}
+            <input type="file" accept="audio/*" className="sr-only" aria-label="Pilih file lagu dari HP"
+              onChange={async (e) => {
+                const f = e.target.files?.[0]; if (!f) return;
+                if (f.size > 15 * 1048576) { setMsg("File-nya lebih dari 15 MB, aplikasi bisa terasa berat. Pilih yang lebih kecil ya."); return; }
+                await saveOwnMusic({ name: f.name, size: f.size, file: f });
+                setOwn({ name: f.name, size: f.size });
+                setMsg(f.size > 5 * 1048576 ? "Tersimpan. File di atas 5 MB bisa terasa agak berat di HP lama." : "Lagu tersimpan di perangkat ini.");
+                await refreshMusicSource();
+              }} />
+          </label>
+          {own && (
+            <button className="btn btn-soft px-4 py-2 text-sm" onClick={async () => { await clearOwnMusic(); setOwn(null); await refreshMusicSource(); setMsg("Kembali ke musik bawaan."); }}>
+              Hapus, pakai bawaan
+            </button>
+          )}
+        </div>
+      </section>
+
+      {msg && <p className="rounded-2xl px-4 py-3 text-sm font-bold" role="status" style={{ background: "var(--info-bg)", color: "var(--info-text)" }}>{msg}</p>}
+
+      <SakaSettings />
+
+      <section className="card px-4 py-3.5" style={{ borderColor: "var(--green)" }}>
+        <h3 className="flex items-center gap-2 font-display text-lg font-extrabold"><span style={{ color: "var(--red)" }}><Icon n="heart" s={19} /></span>Kalau emosi terasa berat</h3>
+        <p className="mt-1 text-sm font-semibold leading-relaxed">
+          Aplikasi ini tempat belajar, bukan pengganti psikolog atau terapi, dan tidak mendiagnosis siapa pun.
+          Kalau sedih atau cemasmu berat, lama, mengganggu hidup — apalagi muncul pikiran menyakiti diri — itu tanda perlu bantuan manusia, bukan tanda lemah.
+        </p>
+        <ul className="mt-2 flex flex-col gap-1 text-sm font-extrabold">
+          <li>Layanan SEJIWA Kemenkes: telepon <a className="underline" href="tel:119">119</a> lalu tekan 8</li>
+          <li>Darurat: <a className="underline" href="tel:112">112</a></li>
+          <li>Atau cerita ke satu orang yang kamu percaya, hari ini juga.</li>
+        </ul>
+      </section>
+
+      <section className="card px-4 py-3.5">
+        <h3 className="font-display text-lg font-extrabold">Satu keluarga</h3>
+        <p className="mt-1 text-sm font-semibold" style={{ color: "var(--dim)" }}>
+          Qori si rubah mengajar Belajar Bahasa Inggris, Bibo si burung mengajar Belajar Public Speaking, Saka si serigala di sini. Progres tiap aplikasi terpisah. Progres, jurnal, dan laporan website ini tersimpan hanya di Chrome perangkat ini — terpisah dari Muse, jadi HP baru mulai dari awal.
+        </p>
+      </section>
+
+      {confirmReset ? (
+        <section className="card px-4 py-3.5" style={{ borderColor: "var(--red)" }}>
+          <p className="font-display font-extrabold">Hapus semua progres, jurnal, koin, dan ujian?</p>
+          <p className="text-sm font-semibold" style={{ color: "var(--dim)" }}>Tidak bisa dikembalikan.</p>
+          <div className="mt-2 grid grid-cols-2 gap-2.5">
+            <button className="btn btn-soft py-2.5" onClick={() => setConfirmReset(false)}>Batal</button>
+            <button className="btn py-2.5 text-white" style={{ background: "var(--red)", boxShadow: "0 4px 0 #d33131" }} onClick={() => reset.mutate()}>Ya, hapus semua</button>
+          </div>
+        </section>
+      ) : (
+        <button className="btn btn-soft w-full py-3" style={{ color: "var(--red)" }} onClick={() => setConfirmReset(true)}>Reset progres</button>
+      )}
+      <div className="flex items-end justify-center gap-2 pt-1">
+        <Avatar src={saka} name="Saka" size={64} /><Avatar src={nara} name="Nara" size={64} /><Avatar src={kamu} name="Kamu" size={64} />
+      </div>
+    </div>
+  );
+}
