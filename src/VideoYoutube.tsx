@@ -131,12 +131,63 @@ export const VIDEO_YT: VideoYT[] = [
     kenapa: "Kompilasi dua jam untuk didengar pelan-pelan: melepaskan, iri, kontrol diri, memento mori.",
     poin: ["Pandangan dari atas dan ketenangan Marcus", "Iri, tersinggung, dan panik dibahas satu-satu", "Kontrol diri dan memento mori di bagian akhir"],
     refleksi: "Dengarkan satu bagian saja hari ini. Bagian mana yang kena?" },
+  // Ditambah 2026-12-21 supaya langkah video tidak Saka semua: kuliah
+  // CrashCourse Psychology yang memang membahas mata kuliahnya, judul dan
+  // kanal diverifikasi lewat oEmbed resmi YouTube hari itu. Durasi 0 =
+  // halaman YouTube tidak memberikannya saat dicek, jadi tidak ditampilkan
+  // daripada dikarang. Mata kuliah yang tidak ada video benarnya (CBT
+  // praktis, komunikasi, psikologi positif, karakter, sistem hidup) tetap
+  // memakai rangkuman Saka, tidak dipaksakan video yang meleset.
+  { id: "vHrmiy4W9C0", judul: "Meet Your Master - Getting to Know Your Brain: Crash Course Psychology #4", kanal: "CrashCourse", detik: 754, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["otak"],
+    kenapa: "Kuliah otak sungguhan: bagian-bagian otak dan tugasnya, persis mata kuliah Otak dan Tubuh.",
+    poin: ["Otak bukan satu gumpalan, tiap bagian ada tugasnya", "Cedera otak mengajarkan fungsi tiap daerah", "Badan dan pikiran satu sistem"],
+    refleksi: "Bagian otak mana yang paling sering mengambil alih harimu?" },
+  { id: "jReX7qKU2yc", judul: "Consciousness: Crash Course Psychology #8", kanal: "CrashCourse", detik: 574, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["kesadaran"],
+    kenapa: "Apa itu kesadaran dan perhatian, dari kuliah psikologi aslinya.",
+    poin: ["Kesadaran itu bertingkat, bukan saklar", "Perhatian memilih apa yang masuk", "Banyak yang berjalan otomatis tanpa sadar"],
+    refleksi: "Kapan kamu paling sering berjalan otomatis?" },
+  { id: "R-sVnmmw6WY", judul: "Cognition - How Your Mind Can Amaze and Betray You: Crash Course Psychology #15", kanal: "CrashCourse", detik: 642, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["kognitif"],
+    kenapa: "Pikiran yang menakjubkan sekaligus menipu: jalan pintas dan bias berpikir.",
+    poin: ["Otak suka jalan pintas", "Jalan pintas itu kadang menyesatkan", "Berpikir pelan bisa dilatih"],
+    refleksi: "Jalan pintas pikiran apa yang paling sering menipumu?" },
+  { id: "75g4d5sF3xI", judul: "Brains vs. Bias: Crash Course Psychology #24", kanal: "CrashCourse", detik: 0, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["kognitif", "sosial"],
+    kenapa: "Bias dalam menilai diri dan orang lain, teman bab tafsir.",
+    poin: ["Kita menilai diri dan orang dengan ukuran beda", "Bias bekerja tanpa terasa", "Menyadari bias adalah langkah pertama"],
+    refleksi: "Penilaian apa yang perlu kamu periksa ulang?" },
+  { id: "sUrV6oZ3zsk", judul: "Measuring Personality: Crash Course Psychology #22", kanal: "CrashCourse", detik: 667, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["kepribadian"],
+    kenapa: "Bagaimana kepribadian diukur secara ilmiah, bukan tes kepribadian medsos.",
+    poin: ["Sifat kepribadian bisa diukur", "Tes yang baik harus teruji", "Kepribadian bukan vonis seumur hidup"],
+    refleksi: "Sifatmu yang mana yang mau kamu latih, bukan jadikan alasan?" },
+  { id: "mUELAiHbCxc", judul: "Rorschach and Freudians: Crash Course Psychology #21", kanal: "CrashCourse", detik: 744, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["freud"],
+    kenapa: "Freud dan para pengikutnya dibahas kritis, persis sikap mata kuliah ini.",
+    poin: ["Id, ego, superego adalah teori Freud", "Banyak bagiannya sulit diuji", "Pengaruhnya ke budaya tetap besar"],
+    refleksi: "Mana dari Freud yang masih berguna buatmu, mana yang tidak?" },
+  { id: "8nz2dtv--ok", judul: "The Growth of Knowledge: Crash Course Psychology #18", kanal: "CrashCourse", detik: 0, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["perkembangan"],
+    kenapa: "Bagaimana anak membangun pengetahuan tahap demi tahap (Piaget dan kritiknya).",
+    poin: ["Anak bukan orang dewasa kecil", "Tahap berpikir berubah dengan umur", "Teori tahap pun punya batas"],
+    refleksi: "Tahap hidupmu sekarang sedang belajar apa?" },
+  { id: "hFV71QPvX2I", judul: "Psychological Research: Crash Course Psychology #2", kanal: "CrashCourse", detik: 0, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["riset"],
+    kenapa: "Cara psikolog meneliti dengan benar — bekal melawan pseudosains.",
+    poin: ["Korelasi bukan sebab-akibat", "Eksperimen butuh pembanding", "Klaim besar butuh bukti besar"],
+    refleksi: "Klaim psikologi apa yang terakhir kamu telan mentah-mentah?" },
+  { id: "6nEL44QkL9w", judul: "Getting Help - Psychotherapy: Crash Course Psychology #35", kanal: "CrashCourse", detik: 0, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["konseling"],
+    kenapa: "Terapi psikologi itu apa saja jenisnya, dijelaskan tanpa mistis.",
+    poin: ["Terapi punya banyak aliran", "Hubungan dengan terapis itu penting", "Minta bantuan itu langkah kuat"],
+    refleksi: "Apa yang selama ini kamu kira tentang terapi?" },
+  { id: "343ORgL3kIc", judul: "Trauma and Addiction: Crash Course Psychology #31", kanal: "CrashCourse", detik: 0, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["trauma"],
+    kenapa: "Kuliah trauma dan adiksi yang hati-hati. Boleh dilewati kalau berat — rangkuman Saka tetap ada.",
+    poin: ["Trauma mengubah alarm tubuh", "Adiksi bukan sekadar kurang niat", "Pemulihan butuh bantuan dan waktu"],
+    refleksi: "Apa yang membuatmu merasa aman lagi?" },
+  { id: "UGxGDdQnC1Y", judul: "Social Influence: Crash Course Psychology #38", kanal: "CrashCourse", detik: 0, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["relasi", "sosial"],
+    kenapa: "Bagaimana orang lain memengaruhi keputusan kita — bekal memasang batasan.",
+    poin: ["Kita ikut kelompok lebih sering dari yang kita kira", "Tekanan sosial bekerja halus", "Batasan menjaga keputusanmu tetap milikmu"],
+    refleksi: "Keputusan apa yang terakhir diambilkan orang lain untukmu?" },
 ];
 
 const durasi = (d: number) => d >= 3600 ? `${Math.floor(d / 3600)} jam ${Math.round((d % 3600) / 60)} menit` : `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")} menit`;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-function Kartu({ v, aktif, onPutar, onTutup }: { v: VideoYT; aktif: boolean; onPutar: () => void; onTutup: () => void }) {
+export function KartuVideo({ v, aktif, onPutar, onTutup, ringkas }: { v: VideoYT; aktif: boolean; onPutar: () => void; onTutup: () => void; ringkas?: boolean }) {
   const qc = useQueryClient();
   const catat = useMutation({
     mutationFn: () => api.addRecord({ kind: "video", refId: `yt-${v.id}`, title: `YouTube: ${v.judul}`.slice(0, 160), detail: v.kanal, score: 0, total: 0, localDate: today() }),
@@ -192,14 +243,14 @@ function Kartu({ v, aktif, onPutar, onTutup }: { v: VideoYT; aktif: boolean; onP
             <span className="text-[11px] font-black uppercase tracking-widest text-white/85">{v.kanal} · {v.topik}</span>
             <span aria-hidden className="flex h-16 w-16 items-center justify-center rounded-full bg-white pl-1 font-display text-2xl shadow-lg" style={{ color: "#c24454" }}>▶</span>
             <span className="btn btn-green px-4 py-1.5 text-sm">Tonton di sini</span>
-            <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/70 px-2 py-0.5 text-xs font-black text-white">{durasi(v.detik)}</span>
+            {v.detik > 0 && <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/70 px-2 py-0.5 text-xs font-black text-white">{durasi(v.detik)}</span>}
             <span className="absolute bottom-2.5 left-2.5 rounded-lg bg-black/70 px-2 py-0.5 text-xs font-black text-white">{v.bahasa}</span>
           </button>
         )}
       </div>
       <div className="flex flex-col gap-1.5 px-4 py-3">
-        <h3 className="font-display text-[17px] font-extrabold leading-tight">{v.judul}</h3>
-        <p className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--accent-dark)" }}>{v.topik}{babJudul ? ` · Tonton sesudah bab: ${babJudul}` : ""}</p>
+        <h3 className={`font-display text-[17px] font-extrabold leading-tight ${ringkas ? "line-clamp-2 text-[15.5px]" : ""}`}>{v.judul}</h3>
+        {!ringkas && <p className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--accent-dark)" }}>{v.topik}{babJudul ? ` · Tonton sesudah bab: ${babJudul}` : ""}</p>}
         {aktif && (
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn btn-soft px-3.5 py-1.5 text-sm" onClick={() => { pop(); onTutup(); }}>
@@ -219,13 +270,13 @@ function Kartu({ v, aktif, onPutar, onTutup }: { v: VideoYT; aktif: boolean; onP
             </div>
           </div>
         )}
-        <p className="text-sm font-semibold leading-snug"><b>Kenapa Saka memilihnya:</b> {v.kenapa}</p>
-        <ul className="flex flex-col gap-0.5">
+        <p className={`text-sm font-semibold leading-snug ${ringkas ? "line-clamp-2 [@media(max-height:600px)]:hidden" : ""}`}><b>Kenapa ini:</b> {v.kenapa}</p>
+        {!ringkas && <ul className="flex flex-col gap-0.5">
           {v.poin.map((p) => <li key={p} className="flex gap-2 text-sm font-semibold"><span aria-hidden style={{ color: "var(--green-dark)" }}>●</span>{p}</li>)}
-        </ul>
-        <p className="text-sm font-semibold" style={{ color: "var(--dim)" }}><b>Refleksi:</b> {v.refleksi}</p>
+        </ul>}
+        {!ringkas && <p className="text-sm font-semibold" style={{ color: "var(--dim)" }}><b>Refleksi:</b> {v.refleksi}</p>}
         {v.bahasa === "Inggris" && <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>Bahasa Inggris — subtitle kunyalakan sendiri; bila masih Inggris, ketuk tombol CC di pemutar lalu pilih Indonesia bila tersedia.</p>}
-        <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>
+        <p className={`text-xs font-bold ${ringkas ? "hidden" : ""}`} style={{ color: "var(--dim)" }}>
           Video milik {v.kanal}, diputar di sini lewat pemutar resmi YouTube — kamu tidak perlu pindah aplikasi.{" "}
           <a className="underline" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
             Sumbernya
@@ -266,8 +317,8 @@ export function VideoYoutube({ onBack, babAwal }: { onBack: () => void; babAwal?
         ))}
       </div>
       {daftar.length === 0
-        ? <p className="card px-4 py-3 text-sm font-bold" style={{ color: "var(--dim)" }}>Belum ada video YouTube untuk bab ini. Video Kuliah Saka-nya tetap ada, dan ketuk Semua untuk perpustakaannya.</p>
-        : <div className="grid items-start gap-3 md:grid-cols-2">{daftar.map((v) => <Kartu key={v.id} v={v} aktif={diputar === v.id} onPutar={() => setDiputar(v.id)} onTutup={() => setDiputar(null)} />)}</div>}
+        ? <p className="card px-4 py-3 text-sm font-bold" style={{ color: "var(--dim)" }}>Belum ada video YouTube untuk bab ini. Rangkuman papan Saka-nya tetap ada, dan ketuk Semua untuk perpustakaannya.</p>
+        : <div className="grid items-start gap-3 md:grid-cols-2">{daftar.map((v) => <KartuVideo key={v.id} v={v} aktif={diputar === v.id} onPutar={() => setDiputar(v.id)} onTutup={() => setDiputar(null)} />)}</div>}
     </div>
   );
 }

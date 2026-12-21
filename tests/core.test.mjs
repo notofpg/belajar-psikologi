@@ -41,22 +41,14 @@ test("kurikulum kuliah utuh: 36 bab, 144 pelajaran, semua berisi nyata", () => {
   assert.ok(GLOSARIUM.length >= 30 && TOKOH.length >= 10);
 });
 
-test("video kuliah tiap bab: pembuka, papan, materi, contoh nyata, jeda latihan, ringkasan", () => {
-  CHAPTERS.forEach((c, ci) => {
-    const a = naskahVideo(c, ci);
-    assert.ok(a.length >= 20, `${c.id}: ${a.length} adegan`);
-    const jenis = new Set(a.map((x) => x.jenis));
-    for (const j of ["pembuka", "papan", "materi", "contoh", "jeda", "ringkasan", "penutup"])
-      assert.ok(jenis.has(j), `${c.id} tidak punya adegan ${j}`);
-    assert.equal(a.filter((x) => x.jenis === "jeda").length, 4, `${c.id}: jeda tiap pelajaran`);
-    assert.ok(a.every((x) => x.teks.length > 15), `${c.id}: subtitle tidak kosong`);
-    assert.ok(new Set(a.map((x) => x.penanda)).size >= 6, `${c.id}: penanda bab video`);
+test("rangkuman papan Saka pendek, bukan kuliah ulang raksasa (2026-12-21)", () => {
+  CHAPTERS.forEach((c) => {
+    const a = naskahVideo(c);
+    assert.ok(a.length <= 7, `${c.id}: ${a.length} adegan, harus ringkas`);
+    assert.ok(a.every((x) => x.teks.length > 15 && x.judul), `${c.id}: subtitle tidak kosong`);
+    assert.ok(a.some((x) => x.diagram), `${c.id}: ada diagram papan`);
+    assert.ok(c.lessons.every((l) => a.some((x) => x.teks === l.materi[0])), `${c.id}: empat inti materi asli`);
     assert.ok(DIAGRAM[c.id]?.simpul.length >= 4, `${c.id}: diagram papan`);
-    assert.ok(menitVideo(c, ci) >= 3 && menitVideo(c, ci) <= 20, `${c.id}: durasi masuk akal`);
-    assert.ok(a.every((x) => detikAdegan(x) >= 4));
-    // Isi video adalah materi kurikulum asli, bukan ringkasan karangan.
-    assert.ok(a.some((x) => x.teks === c.lessons[0].materi[0]), `${c.id}: materi asli`);
-    assert.ok(a.some((x) => x.teks === c.lessons[0].cerita), `${c.id}: contoh nyata asli`);
   });
 });
 
@@ -154,17 +146,19 @@ test("tidak ada liga, tidak ada secret, aset teks lengkap", () => {
 });
 
 test("perpustakaan YouTube pilihan: terverifikasi, lengkap, terhubung bab", () => {
-  assert.equal(VIDEO_YT.length, 22);
+  assert.equal(VIDEO_YT.length, 33);
   const ids = new Set(VIDEO_YT.map((v) => v.id));
-  assert.equal(ids.size, 22, "tidak ada video duplikat");
+  assert.equal(ids.size, 33, "tidak ada video duplikat");
   for (const v of VIDEO_YT) {
     assert.match(v.id, /^[A-Za-z0-9_-]{11}$/, v.judul);
-    assert.ok(v.judul.length > 10 && v.kanal && v.detik > 60, v.id);
+    assert.ok(v.judul.length > 10 && v.kanal && (v.detik === 0 || v.detik > 60) /* 0 = durasi tidak diberikan YouTube saat dicek, tidak ditampilkan */, v.id);
     assert.equal(v.poin.length, 3, v.id);
     assert.ok(v.kenapa.length > 15 && v.refleksi.length > 10, v.id);
     assert.ok(v.bab.length >= 1 && v.bab.every((b) => CHAPTERS.some((c) => c.id === b)), `${v.id}: bab terkait nyata`);
   }
   assert.ok(VIDEO_YT.some((v) => v.bahasa === "Indonesia") && VIDEO_YT.some((v) => v.bahasa === "Inggris"));
+  const punya = CHAPTERS.filter((c) => VIDEO_YT.some((v) => v.bab.includes(c.id)));
+  assert.ok(punya.length >= 30, `langkah video tidak Saka semua: ${punya.length}/36 mata kuliah punya video sungguhan`);
   const lama = ["pengantar","otak","kognitif","emosi","kepribadian","perkembangan","sosial","abnormal","konseling","positif","kebiasaan","stoik","riset","sistem"];
   for (const id of lama) assert.ok(CHAPTERS.some((c) => c.id === id), `id bab lama ${id} tetap ada, progres aman`);
 });

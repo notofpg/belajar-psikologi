@@ -134,7 +134,7 @@ export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
   const n = (k: string) => s.records.filter((r) => r.kind === k).length;
   const passed = s.exams.filter((e) => e.total > 0 && e.bestScore / e.total >= 0.7).length;
   const menu: { id: View; ikon: string; judul: string; isi: string; warna: string }[] = [
-    { id: "video", ikon: "▶️", judul: "Video Kuliah Saka", isi: `${CHAPTERS.length} video tutorial mata kuliah · papan, contoh nyata, subtitle · ${n("video")} selesai`, warna: "#6d4bc4" },
+    { id: "video", ikon: "▶️", judul: "Video Mata Kuliah", isi: `Guru sungguhan + rangkuman Saka, per mata kuliah · ${n("video")} catatan video`, warna: "#6d4bc4" },
     { id: "youtube", ikon: "📺", judul: "Video YouTube Pilihan", isi: `${VIDEO_YT.length} video Satu Persen, TED, CrashCourse, stoik · embed resmi`, warna: "#c24454" },
     { id: "latihan", ikon: "🧩", judul: "Latihan Variasi", isi: "Isian, urutan, cocokkan, pilah, roleplay, ujian campuran", warna: "#e07f00" },
     { id: "silabus", ikon: "📋", judul: "Silabus & Tujuan", isi: `${CHAPTERS.length} mata kuliah, 8 semester, tujuan tiap mata kuliah`, warna: "#9069e0" },

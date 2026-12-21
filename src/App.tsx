@@ -681,14 +681,14 @@ export function App() {
                 </p>
                 <h1 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight [@media(max-height:740px)]:text-[18px] md:text-2xl">
                   {langkah.jenis === "pertemuan" ? CHAPTERS[langkah.ci]?.lessons[langkah.li]?.t
-                    : langkah.jenis === "video" ? `Video kuliah: ${CHAPTERS[langkah.ci]?.title}`
+                    : langkah.jenis === "video" ? `Video: ${CHAPTERS[langkah.ci]?.title}`
                     : `Ujian mata kuliah: ${CHAPTERS[langkah.ci]?.title}`}
                 </h1>
                 <p className="mt-0.5 text-[13px] font-semibold [@media(max-height:740px)]:text-xs [@media(max-height:740px)]:leading-snug [@media(max-height:540px)]:hidden" style={{ color: "var(--dim)" }}>
                   {langkah.jenis === "pertemuan"
                     ? `Pertemuan ${langkah.li + 1} dari 4 · kuliah → diktat → kasus → diskusi → satu cek paham`
                     : langkah.jenis === "video"
-                      ? "Empat pertemuan selesai. Sekarang video kuliahnya: papan, diagram, contoh nyata."
+                      ? "Empat pertemuan selesai. Sekarang videonya — guru sungguhan di YouTube bila ada yang tepat, atau rangkuman Saka dua menit. Satu layar, lalu ujian."
                       : "Penutup mata kuliah ini. Sesudahnya mata kuliah berikutnya terbuka di tombol yang sama."}
                 </p>
                 <button className="btn btn-main mt-2 w-full py-3 text-lg [@media(max-height:740px)]:mt-1.5 [@media(max-height:740px)]:py-2 [@media(max-height:540px)]:py-1.5"
@@ -795,7 +795,7 @@ export function App() {
       {videoCi !== null && (
         <div className="fixed inset-0 z-40 overflow-y-auto" style={{ background: "var(--bg)" }} role="dialog" aria-label="Video kuliah">
           <div className="pt-safe pb-safe mx-auto w-full max-w-xl px-4 md:max-w-3xl">
-            <VideoKuliah s={s} awalCi={videoCi} onBack={() => setVideoCi(null)} onLatihan={() => { setVideoCi(null); setTab("kuliah"); }} />
+            <VideoKuliah s={s} awalCi={videoCi} onBack={() => setVideoCi(null)} onLatihan={() => { setVideoCi(null); setTab("kuliah"); }} onUjian={(ci) => { setVideoCi(null); setExam(ci); }} />
           </div>
         </div>
       )}
@@ -958,7 +958,7 @@ function MataKuliah({ s, ci, done, onClose, onLesson, onVideo, onExam, onYoutube
             ))}
           </ul>
           <p className="mt-2.5 text-[12.5px] font-bold" style={{ color: "var(--dim)" }}>
-            Urutannya: 4 pertemuan kuliah (penjelasan, diktat, studi kasus, diskusi, satu cek paham) → video kuliah → ujian mata kuliah.
+            Urutannya: 4 pertemuan kuliah (penjelasan, diktat, studi kasus, diskusi, satu cek paham) → video (guru sungguhan bila ada yang tepat, atau rangkuman Saka) → ujian mata kuliah.
           </p>
         </section>
         <section className="flex flex-col gap-2">
@@ -978,7 +978,7 @@ function MataKuliah({ s, ci, done, onClose, onLesson, onVideo, onExam, onYoutube
             </button>
           ))}
           <div className="grid grid-cols-2 gap-2.5">
-            <button className="btn btn-soft py-3 text-sm" onClick={() => { pop(); onVideo(ci); }}>▶ Video kuliah{ditonton ? " ✓" : ""}</button>
+            <button className="btn btn-soft py-3 text-sm" onClick={() => { pop(); onVideo(ci); }}>▶ Video mata kuliah{ditonton ? " ✓" : ""}</button>
             <button className="btn btn-soft py-3 text-sm" onClick={() => { pop(); onExam(ci); }}>
               Ujian mata kuliah{ujian ? ` · ${ujian.bestScore}/${ujian.total}` : ""}
             </button>

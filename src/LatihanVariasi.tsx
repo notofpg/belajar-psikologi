@@ -102,7 +102,7 @@ export function LatihanVariasi({ s, awalCi, onBack, onMenu, onVideo }: {
         <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white font-display" style={{ color: c.dark }}>▶</span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-[17px] font-extrabold leading-tight">Belum nonton videonya?</span>
-          <span className="text-xs font-bold opacity-90">Video Kuliah Saka — {c.title}, dengan papan dan subtitle</span>
+          <span className="text-xs font-bold opacity-90">Video mata kuliah — {c.title}</span>
         </span>
       </button>
       <div className="grid grid-cols-2 gap-2.5">
