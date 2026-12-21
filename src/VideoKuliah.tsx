@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
-import { CHAPTERS, type Chapter } from "./curriculum";
+import { ALUR_BAB, CHAPTERS, type Chapter } from "./curriculum";
 import { TUJUAN } from "./kuliah-data";
 import { DIAGRAM } from "./video-latihan-data";
 import { pop } from "./music";
@@ -32,7 +32,7 @@ export function naskahVideo(c: Chapter, ci: number): Adegan[] {
   const tujuan = TUJUAN[c.id] ?? [];
   const a: Adegan[] = [
     { jenis: "pembuka", penanda: "Pembuka", judul: `Bab ${ci + 1} · ${c.title}`, siapa: "saka",
-      teks: `Halo, aku Saka. Ini kuliah ${c.title}. ${c.desc} Duduk yang nyaman, kita jalan pelan-pelan.`,
+      teks: `Halo, aku Saka. Ini kuliah ${c.title}. ${ALUR_BAB[c.id] ?? c.desc} Duduk yang nyaman, kita jalan pelan-pelan.`,
       papan: tujuan.length ? ["Setelah video ini kamu bisa:", ...tujuan] : [c.desc] },
   ];
   if (d) a.push({ jenis: "papan", penanda: "Peta bab ini", judul: d.judul, siapa: "saka",

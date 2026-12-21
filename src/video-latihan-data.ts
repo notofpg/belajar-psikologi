@@ -21,7 +21,7 @@ const DIAGRAM_DASAR: Record<string, Diagram> = {
   kebiasaan: { judul: "Lingkaran kebiasaan", simpul: ["Pemicu", "Keinginan", "Tindakan", "Hadiah", "Diulang jadi otomatis"], keterangan: "Putus lingkarannya di pemicu dan lingkungannya, bukan cuma niat." },
   stoik: { judul: "Dikotomi kendali", simpul: ["Kejadian", "Di tanganku?", "Ya: kerjakan", "Tidak: lepaskan", "Tenang"], keterangan: "Sebagian hal di tangan kita, sebagian tidak. Energi untuk kolom pertama." },
   riset: { judul: "Membaca klaim seperti ilmuwan", simpul: ["Klaim", "Buktinya apa?", "Korelasi atau sebab?", "Siapa yang jualan?", "Baru percaya"], keterangan: "Berbaju ilmiah belum tentu ilmiah." },
-  sistem: { judul: "Sistem harianmu", simpul: ["Pagi: niat kecil", "Siang: jeda", "Malam: HP berhenti", "Jurnal 1 menit", "Tidur"], keterangan: "Sistem kecil yang diulang mengalahkan semangat besar satu hari." },
+  sistem: { judul: "Empat hal yang kamu pegang", simpul: ["Jeda sebelum bertindak", "Uang: tunda 24 jam", "Malam yang dimenangkan", "Sistem harian 3 baris", "Diulang besok"], keterangan: "Sistem kecil yang diulang mengalahkan semangat besar satu hari." },
 };
 
 export interface Isian { soal: string; terima: string[]; jawab: string; kenapa: string }

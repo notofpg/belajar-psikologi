@@ -8,6 +8,13 @@
 // ringan, musik latar dimatikan. Iframe baru dimuat saat diketuk.
 // referrerPolicy strict-origin (bukan no-referrer): pemutar YouTube
 // menolak jalan (error 153) bila asal halaman disembunyikan total.
+// AUDIT ALUR 2026-12-21: ke-22 video dicek ulang ke sumbernya — 11 judul
+// yang dulu dipotong/diubah disamakan persis judul aslinya, nama kanal
+// Satu Persen dilengkapi persis di YouTube, durasi semua cocok, semua
+// playableInEmbed. Tiga pasangan bab yang dipaksakan dibuang (CrashCourse
+// #25 bukan bab pikiran otomatis; disiplin stoik bukan biografi tokoh;
+// ekspektasi stoik bukan terapi ACT), dan tiap kartu kini bilang video
+// ini ditonton sesudah bab apa.
 // Semua link diverifikasi 2026-12-21 lewat oEmbed resmi YouTube (judul,
 // kanal, bisa di-embed) dan durasi dari halaman videonya.
 //
@@ -34,9 +41,9 @@ export interface VideoYT {
   id: string; judul: string; kanal: string; detik: number; bahasa: "Indonesia" | "Inggris";
   topik: string; bab: string[]; kenapa: string; poin: [string, string, string]; refleksi: string;
 }
-const SP = "Satu Persen";
+const SP = "Satu Persen - Indonesian Life School"; // nama kanal persis di YouTube
 export const VIDEO_YT: VideoYT[] = [
-  { id: "oUDDOZZHen8", judul: "Tips Mengontrol Emosi dan Sifat Sensitif (Seri Emosi Manusia)", kanal: SP, detik: 928, bahasa: "Indonesia", topik: "Kontrol emosi", bab: ["regulasi", "emosi"],
+  { id: "oUDDOZZHen8", judul: "Tips Mengontrol Emosi dan Sifat Sensitif (Belajar Psikologi: Seri Emosi Manusia)", kanal: SP, detik: 928, bahasa: "Indonesia", topik: "Kontrol emosi", bab: ["regulasi", "emosi"],
     kenapa: "Regulasi emosi dijelaskan bahasa Indonesia santai, sejalan model Gross di bab kita.",
     poin: ["Regulasi emosi bukan menghilangkan marah atau sedih", "Mengontrol ekspektasi dan tafsir mengubah rasa", "Perilaku tetap pilihanmu saat emosi kuat"],
     refleksi: "Ekspektasi apa yang paling sering membuatmu meledak?" },
@@ -44,11 +51,11 @@ export const VIDEO_YT: VideoYT[] = [
     kenapa: "Praktis dan pendek soal marah, cocok sesudah bab Menguasai Marah.",
     poin: ["Marah yang tidak dikendalikan menyakiti orang dan diri", "Kenali pemicumu sebelum meledak", "Jeda dan napas sebelum membalas"],
     refleksi: "Pemicu marahmu yang paling sering apa, dan jedamu bagaimana?" },
-  { id: "THo1mNcYj3c", judul: "Menghadapi Perasaan Negatif Dalam Diri (Seri Emosi)", kanal: SP, detik: 536, bahasa: "Indonesia", topik: "Kontrol emosi", bab: ["sedih", "act"],
+  { id: "THo1mNcYj3c", judul: "Menghadapi Perasaan Negatif Dalam Diri (Belajar Psikologi: Seri Emosi)", kanal: SP, detik: 536, bahasa: "Indonesia", topik: "Kontrol emosi", bab: ["sedih", "act"],
     kenapa: "Berdamai dengan perasaan negatif, bukan memeranginya — jembatan ke bab ACT.",
     poin: ["Perasaan negatif itu manusiawi, bukan musuh", "Dikenali dan diterima dulu, baru diatur", "Melihat dampak emosi sebelum bertindak"],
     refleksi: "Perasaan apa yang selama ini kamu perangi?" },
-  { id: "U8-NC39ruUM", judul: "Cara Menghilangkan Rasa Takut Dinilai Orang", kanal: SP, detik: 617, bahasa: "Indonesia", topik: "Ego dan cemas", bab: ["ego", "cemas"],
+  { id: "U8-NC39ruUM", judul: "Cara Menghilangkan Rasa Takut Dinilai Orang (Jangan Dengarkan Mereka)", kanal: SP, detik: 617, bahasa: "Indonesia", topik: "Ego dan cemas", bab: ["ego", "cemas"],
     kenapa: "Takut dihakimi adalah ego dan cemas bekerja sama. Video ini membongkarnya.",
     poin: ["Kita melebih-lebihkan seberapa orang memperhatikan kita", "Komentar orang bukan vonis hidupmu", "Berhenti hidup dari penilaian penonton"],
     refleksi: "Penilaian siapa yang paling kamu takuti? Kenapa dia?" },
@@ -56,19 +63,19 @@ export const VIDEO_YT: VideoYT[] = [
     kenapa: "Kecanduan gadget bahasa Indonesia. Ingat catatan Saka: detoksnya diwaraskan, bukan siksa total.",
     poin: ["Gadget menarik karena cara kerja otak, bukan karena kamu lemah", "Kurangi pemicu paling adiktif", "Isi kekosongannya dengan pengganti nyata"],
     refleksi: "Pemicu HP apa yang mau kamu turunkan bulan ini?" },
-  { id: "ma5URNMPz0c", judul: "Sosial Media Berdampak Pada Kesehatan Mental?", kanal: SP, detik: 641, bahasa: "Indonesia", topik: "Nafsu, dopamin, HP", bab: ["dopamin", "sosial"],
+  { id: "ma5URNMPz0c", judul: "Sosial Media Berdampak Pada Kesehatan Mental? (Mengatasi Dampak Buruk Media Sosial)", kanal: SP, detik: 641, bahasa: "Indonesia", topik: "Nafsu, dopamin, HP", bab: ["dopamin", "sosial"],
     kenapa: "Dampak media sosial ke mental, nyambung bab dopamin dan membandingkan diri.",
     poin: ["Perbandingan pasif menggerus suasana hati", "Desain aplikasi memang memancing kembali", "Batasan layar itu perawatan mental"],
     refleksi: "Sesudah scroll panjang, perasaanmu biasanya bagaimana?" },
-  { id: "O37070Ez53Y", judul: "Semua Hal yang Perlu Lo Tau Tentang Filosofi Stoikisme", kanal: SP, detik: 1271, bahasa: "Indonesia", topik: "Stoik", bab: ["stoik", "stoik2"],
+  { id: "O37070Ez53Y", judul: "Semua Hal yang Perlu Lo Tau Tentang Filosofi Stoikisme | Satu Insight Episode 37", kanal: SP, detik: 1271, bahasa: "Indonesia", topik: "Stoik", bab: ["stoik", "stoik2"],
     kenapa: "Jujur dua arah: sisi baik stoikisme dan kritiknya. Mahasiswa sungguhan dengar dua-duanya.",
     poin: ["Ajaran baik stoikisme untuk hidup tenang", "Kritik dan sisi gelap yang jarang dibahas", "Bedanya stoik sungguhan dan poser"],
     refleksi: "Bagian stoik mana yang menolongmu, mana yang perlu kamu waspadai?" },
-  { id: "5HK3IGGZQuU", judul: "Cara Buat Hidup Tenang dan Bahagia di Ketidakpastian (3 Ajaran Stoicism)", kanal: SP, detik: 527, bahasa: "Indonesia", topik: "Stoik", bab: ["stoik", "cemas"],
+  { id: "5HK3IGGZQuU", judul: "Cara Buat Hidup Tenang dan Bahagia di Ketidakpastian (3 Ajaran Hidup dari Filosofi Stoicism)", kanal: SP, detik: 527, bahasa: "Indonesia", topik: "Stoik", bab: ["stoik", "cemas"],
     kenapa: "Tiga ajaran stoik untuk panik dan overthinking, pendek dan langsung bisa dipakai.",
     poin: ["Pisahkan yang bisa dan tidak bisa dikontrol", "Tenang di tengah ketidakpastian itu dilatih", "Bahagia tidak menunggu keadaan sempurna"],
     refleksi: "Ketidakpastian apa yang sedang kamu lawan hari ini?" },
-  { id: "ozaFsRbcC4o", judul: "Meditasi Sederhana untuk Pemula (Cemas, Overthinking, Stress)", kanal: SP, detik: 384, bahasa: "Indonesia", topik: "Mindfulness", bab: ["mindfulness"],
+  { id: "ozaFsRbcC4o", judul: "Meditasi Sederhana untuk Pemula (Cara Mengatasi Cemas, Overthinking, dan Stress)", kanal: SP, detik: 384, bahasa: "Indonesia", topik: "Mindfulness", bab: ["mindfulness"],
     kenapa: "Pintu masuk meditasi yang tidak mistis, bahasa Indonesia.",
     poin: ["Apa itu meditasi sebenarnya", "Teknik konsentrasi dan kesadaran", "Pemula yang pikirannya melayang itu normal"],
     refleksi: "Dua menit napas hari ini: apa yang kamu sadari?" },
@@ -88,7 +95,7 @@ export const VIDEO_YT: VideoYT[] = [
     kenapa: "Kuliah psikologi sungguhan yang ditonton mahasiswa sedunia. Nyalakan subtitle.",
     poin: ["Psikologi sebagai ilmu, bukan tebakan", "Tokoh dan aliran besarnya", "Kenapa pikiran manusia sulit diteliti"],
     refleksi: "Apa beda psikologi ilmiah dan kata motivasi?" },
-  { id: "gAMbkJk6gnE", judul: "Feeling All the Feels: Crash Course Psychology #25", kanal: "CrashCourse", detik: 651, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["emosi", "kognitif"],
+  { id: "gAMbkJk6gnE", judul: "Feeling All the Feels: Crash Course Psychology #25", kanal: "CrashCourse", detik: 651, bahasa: "Inggris", topik: "Kuliah psikologi", bab: ["emosi"],
     kenapa: "Teori emosi dari kuliah aslinya: badan, pikiran, dan rasa saling mendahului.",
     poin: ["Teori-teori emosi dan urutannya", "Pikiran ikut menentukan emosi", "Sistem saraf di balik rasa"],
     refleksi: "Emosimu lebih sering mulai dari badan atau pikiran?" },
@@ -96,11 +103,11 @@ export const VIDEO_YT: VideoYT[] = [
     kenapa: "Stres kronis dan badan, dijelaskan dosen YouTube terbaik di bidangnya.",
     poin: ["Emosi dasar dan ekspresi wajah", "Stres singkat berguna, kronis merusak", "Pesimisme, sedih, dan kesehatan"],
     refleksi: "Stresmu sekarang singkat atau sudah tidak pernah mati?" },
-  { id: "arj7oStGLkU", judul: "Inside the Mind of a Master Procrastinator | Tim Urban", kanal: "TED", detik: 844, bahasa: "Inggris", topik: "Disiplin dan kebiasaan", bab: ["prokrastinasi"],
+  { id: "arj7oStGLkU", judul: "Inside the Mind of a Master Procrastinator | Tim Urban | TED", kanal: "TED", detik: 844, bahasa: "Inggris", topik: "Disiplin dan kebiasaan", bab: ["prokrastinasi"],
     kenapa: "TED paling terkenal soal menunda: lucu, lalu menusuk di akhir. Ada subtitle Indonesia di TED.",
     poin: ["Monyet kesenangan seketika melawan pengambil keputusan rasional", "Monster panik hanya bangun saat ada tenggat", "Yang berbahaya: menunda hal tanpa tenggat, seperti hidupmu sendiri"],
     refleksi: "Hal tanpa tenggat apa yang sedang kamu tunda bertahun-tahun?" },
-  { id: "qzR62JJCMBQ", judul: "All it takes is 10 mindful minutes | Andy Puddicombe", kanal: "TED", detik: 564, bahasa: "Inggris", topik: "Mindfulness", bab: ["mindfulness"],
+  { id: "qzR62JJCMBQ", judul: "All it takes is 10 mindful minutes | Andy Puddicombe | TED", kanal: "TED", detik: 564, bahasa: "Inggris", topik: "Mindfulness", bab: ["mindfulness"],
     kenapa: "Sepuluh menit mindfulness tanpa dupa dan tanpa posisi aneh.",
     poin: ["Kita hampir tidak pernah benar-benar diam 10 menit", "Hadir di saat ini menyegarkan pikiran", "Tidak perlu mistis untuk memulainya"],
     refleksi: "Kapan terakhir kamu diam 10 menit tanpa HP?" },
@@ -108,7 +115,7 @@ export const VIDEO_YT: VideoYT[] = [
     kenapa: "Latihan kontrol diri stoik yang tenang dan pendek, dari kanal stoik paling rapi.",
     poin: ["Epictetus dan Marcus soal batas kenyamanan", "Kontrol diri dilatih lewat latihan kecil", "Sederhana itu kekuatan"],
     refleksi: "Kenyamanan apa yang perlu kamu beri batas?" },
-  { id: "02o-gxQy130", judul: "Why You Lack Discipline (And How to Fix It) | Stoicism", kanal: "Einzelgänger", detik: 839, bahasa: "Inggris", topik: "Stoik", bab: ["prokrastinasi", "tokohstoik"],
+  { id: "02o-gxQy130", judul: "Why You Lack Discipline (And How to Fix It) | Stoicism", kanal: "Einzelgänger", detik: 839, bahasa: "Inggris", topik: "Stoik", bab: ["prokrastinasi", "stoik2"],
     kenapa: "Disiplin sebagai kebajikan stoik, bukan hukuman diri.",
     poin: ["Disiplin, ketekunan, dan kontrol diri satu keluarga", "Hari yang dipakai dengan bijak", "Bintang penunjuk: arah yang kamu pegang"],
     refleksi: "Bintang penunjuk hidupmu apa?" },
@@ -116,11 +123,11 @@ export const VIDEO_YT: VideoYT[] = [
     kenapa: "Marcus Aurelius soal penilaian: yang menyakiti sering tafsirnya, bukan kejadiannya.",
     poin: ["Selalu ada pilihan cara menilai keadaan", "Nyeri dari penilaian sendiri", "Melihat keindahan di tengah sulit"],
     refleksi: "Kejadian apa yang menyakitimu terutama lewat tafsirmu?" },
-  { id: "KDsdLKDHIWI", judul: "The Problem Isn't Life, It's Your Expectations | Stoicism", kanal: "Einzelgänger", detik: 932, bahasa: "Inggris", topik: "Stoik", bab: ["stoik2", "act"],
+  { id: "KDsdLKDHIWI", judul: "The Problem Isn’t Life, It’s Your Expectations | Stoicism", kanal: "Einzelgänger", detik: 932, bahasa: "Inggris", topik: "Stoik", bab: ["stoik2"],
     kenapa: "Menerima orang, perubahan, dan kemalangan — amor fati yang membumi.",
     poin: ["Menerima orang lain apa adanya", "Menerima yang sementara dan yang berubah", "Ketat ke diri, lentur ke dunia"],
     refleksi: "Ekspektasi apa yang paling sering menyiksamu?" },
-  { id: "8b5M8Y1aOL4", judul: "2 Hours of Stoic Wisdom | A Journey to Inner Peace", kanal: "Einzelgänger", detik: 7421, bahasa: "Inggris", topik: "Stoik", bab: ["tokohstoik", "stoik"],
+  { id: "8b5M8Y1aOL4", judul: "2 Hours of Stoic Wisdom | A Journey to Inner Peace and Tranquility", kanal: "Einzelgänger", detik: 7421, bahasa: "Inggris", topik: "Stoik", bab: ["tokohstoik", "stoik"],
     kenapa: "Kompilasi dua jam untuk didengar pelan-pelan: melepaskan, iri, kontrol diri, memento mori.",
     poin: ["Pandangan dari atas dan ketenangan Marcus", "Iri, tersinggung, dan panik dibahas satu-satu", "Kontrol diri dan memento mori di bagian akhir"],
     refleksi: "Dengarkan satu bagian saja hari ini. Bagian mana yang kena?" },
@@ -192,7 +199,7 @@ function Kartu({ v, aktif, onPutar, onTutup }: { v: VideoYT; aktif: boolean; onP
       </div>
       <div className="flex flex-col gap-1.5 px-4 py-3">
         <h3 className="font-display text-[17px] font-extrabold leading-tight">{v.judul}</h3>
-        <p className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--accent-dark)" }}>{v.topik}{babJudul ? ` · Bab: ${babJudul}` : ""}</p>
+        <p className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--accent-dark)" }}>{v.topik}{babJudul ? ` · Tonton sesudah bab: ${babJudul}` : ""}</p>
         {aktif && (
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn btn-soft px-3.5 py-1.5 text-sm" onClick={() => { pop(); onTutup(); }}>

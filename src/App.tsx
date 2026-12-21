@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, FIELDS, type ApiResponse } from "./api";
-import { CHAPTERS, SAKA_LINES, TOTAL_LESSONS, lessonId, type Chapter, type Lesson, type Quiz } from "./curriculum";
+import { ALUR_BAB, CHAPTERS, SAKA_LINES, TOTAL_LESSONS, lessonId, type Chapter, type Lesson, type Quiz } from "./curriculum";
 import { KuliahTab } from "./Kuliah";
 import { SakaSettings } from "./SakaSettings";
 import { VideoYoutube, VIDEO_YT } from "./VideoYoutube";
@@ -327,7 +327,7 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
             <h2 className="mt-1.5 font-display text-2xl font-extrabold leading-tight">{lesson.t}</h2>
           </div>
           <Say src={saka} name="Saka" size={60}>
-            Satu pelajaran pendek. Alurnya selalu sama:
+            {li === 0 && ALUR_BAB[chapter.id] ? <><b>Kenapa bab ini sekarang:</b> {ALUR_BAB[chapter.id]} Alur pelajarannya selalu sama:</> : "Satu pelajaran pendek. Alurnya selalu sama:"}
           </Say>
           <ol className="card flex flex-col px-4 py-2">
             {alur.map(([nama, isi], n) => (

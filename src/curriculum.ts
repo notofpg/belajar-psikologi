@@ -534,7 +534,7 @@ const DASAR: Chapter[] = [
   ],
 },
 {
-  id: "riset", semester: "Semester 7", title: "Riset dan Anti-Pseudosains",
+  id: "riset", semester: "Semester 3", title: "Riset dan Anti-Pseudosains",
   desc: "Cara ilmu bekerja, dan cara membaca klaim psikologi populer supaya tidak tertipu.",
   color: "#1cb0f6", dark: "#147fb8",
   lessons: [
@@ -621,12 +621,63 @@ const DASAR: Chapter[] = [
 },
 ];
 
-// 14 bab dasar + 22 bab lanjutan disisipkan menurut tema. Id bab lama
-// tidak berubah, jadi progres, ujian, dan posisi pengguna tetap aman.
-const URUTAN = ["pengantar","kesadaran","otak","kognitif","cbt","emosi","regulasi","marah","cemas","sedih",
-  "kepribadian","ego","freud","perkembangan","sosial","relasi","komunikasi","abnormal","trauma","konseling",
-  "act","mindfulness","positif","karakter","kebiasaan","nafsu","dopamin","prokrastinasi","identitas",
-  "stoik","stoik2","tokohstoik","makna","riset","kontrol","sistem"];
+// 14 bab dasar + 22 bab lanjutan. Id bab tidak pernah berubah, jadi
+// progres, ujian, dan posisi pengguna tetap aman walau urutan dibetulkan.
+// AUDIT ALUR 2026-12-21 (pengguna: "masing masing pembelajaran harus
+// benar benar beralur jangan berantakan"): tiga lompatan diperbaiki.
+// 1) CBT pindah ke SESUDAH Ilmu Emosi + Regulasi — catatan pikiran butuh
+//    pikiran DAN emosi, jadi ia alat gabungan, bukan sebelum emosi kenal.
+// 2) Riset/Anti-Pseudosains pindah dari antara Makna dan penutup ke
+//    sesudah Freud Kritis — klaim besar diuji, itu jembatannya; penutup
+//    Makna -> Kontrol -> Sistem tidak lagi disela.
+// 3) Kebiasaan dan Identitas menempel lagi ke Kebiasaan (dulu disela
+//    nafsu/dopamin/prokrastinasi): kebiasaan -> jati diri -> lawannya.
+const URUTAN = ["pengantar","kesadaran","otak","kognitif","emosi","regulasi","cbt","marah","cemas","sedih",
+  "kepribadian","ego","freud","riset","perkembangan","sosial","relasi","komunikasi","abnormal","trauma",
+  "konseling","act","mindfulness","positif","karakter","kebiasaan","identitas","nafsu","dopamin","prokrastinasi",
+  "stoik","stoik2","tokohstoik","makna","kontrol","sistem"];
+
+/** Jembatan antar-bab: kenapa bab ini sekarang, nyambung dari yang lalu.
+ *  Ditampilkan di pelajaran pertama tiap bab, pembuka Video Kuliah, dan
+ *  silabus — supaya jalannya terasa satu jalan, bukan tumpukan topik. */
+export const ALUR_BAB: Record<string, string> = {
+  pengantar: "Mulai dari nol: apa itu psikologi, dan tiga hal di dalam dirimu — pikiran, perasaan, tindakan.",
+  kesadaran: "Kamu sudah tahu tiga hal itu. Sekarang latih melihatnya saat sedang terjadi, bukan sesudahnya.",
+  otak: "Kenapa melihat saja tidak cukup? Karena otak cepatmu jalan duluan. Bab ini menjelaskan mesinnya.",
+  kognitif: "Mesinnya sudah kenal. Sekarang bagian pikiran: kalimat otomatis di kepala yang sering kamu percaya begitu saja.",
+  emosi: "Sesudah pikiran, perasaan. Emosi itu sinyal, bukan perintah — marah, cemas, dan sedih dikenalkan dulu di sini.",
+  regulasi: "Emosinya sudah kenal. Sekarang cara mengaturnya di lima titik, sebelum ia meledak.",
+  cbt: "Pikiran dan emosi sudah di tanganmu. CBT menggabungkan keduanya jadi satu alat tertulis yang bisa kamu pakai sendiri.",
+  marah: "Alatnya siap. Sekarang emosi besar didalami satu-satu, mulai dari marah.",
+  cemas: "Marah beres. Berikutnya cemas dan takut — alarm yang terlalu rajin, dan tangga untuk menenangkannya.",
+  sedih: "Terakhir dari tiga emosi besar: sedih, malu, dan iri. Yang paling sering disembunyikan.",
+  kepribadian: "Emosi harian sudah bisa dipegang. Naik satu tingkat: siapa kamu sebenarnya — sifat, introvert, harga diri.",
+  ego: "Dari kepribadian ke bagian yang paling berisik: ego dan gengsi yang mau selalu terlihat benar.",
+  freud: "Kata ego juga dipakai Freud dengan arti lain. Bab ini membedakannya, dengan kritis.",
+  riset: "Freud mengajarkan satu hal penting: klaim besar harus diuji. Bab ini caranya, supaya kamu tidak tertipu psikologi palsu.",
+  perkembangan: "Sekarang lihat hidup sebagai perjalanan bertahap — masa kecilmu, dewasamu, dan orang tuamu yang menua.",
+  sosial: "Kamu tidak hidup sendirian. Bab ini soal tekanan kelompok dan membandingkan diri.",
+  relasi: "Dari pengaruh orang, ke batasan: cara bilang tidak tanpa merusak hubungan.",
+  komunikasi: "Batasan butuh kata-kata yang benar. Bab ini kalimatnya, termasuk bicara dengan orang tua.",
+  abnormal: "Penting sebelum lanjut: mana yang wajar, mana yang perlu bantuan manusia sungguhan.",
+  trauma: "Masih di wilayah aman: trauma dasar dan cara kembali ke sekarang, tanpa membongkar luka lama.",
+  konseling: "Sekarang bagaimana terapi sebenarnya bekerja — dan keterampilan mendengar yang bisa kamu pakai.",
+  act: "Di bab lalu ACT dikenalkan. Sekarang didalami: membawa pikiran tidak enak sambil tetap jalan.",
+  mindfulness: "ACT butuh perhatian yang bisa diarahkan. Mindfulness itu gym-nya.",
+  positif: "Bukan cuma mengurangi yang buruk. Bab ini melatih yang baik: syukur, flow, kekuatanmu.",
+  karakter: "Yang baik itu dilatih jadi karakter: berani, sabar, syukur, rendah hati.",
+  kebiasaan: "Sekarang medan perang harianmu: kebiasaan. Lingkaran pemicu sampai hadiah, dan cara mengubahnya.",
+  identitas: "Kebiasaan yang diulang jadi jati diri. Bab ini menumpuknya sampai ceritamu tentang dirimu berubah.",
+  nafsu: "Lawan terberat kebiasaan baik: nafsu dan impuls. Gelombang keinginan dan cara berselancar di atasnya.",
+  dopamin: "Nafsu paling kuat ada di HP-mu. Bab ini mesin hadiah acaknya, dan detoks yang waras.",
+  prokrastinasi: "Sisa satu musuh harian: menunda. Disiplin itu sistem, bukan semangat.",
+  stoik: "Ilmu psikologinya lengkap. Sekarang filsafat yang dua ribu tahun melatih hal yang sama: stoik.",
+  stoik2: "Dasar stoik sudah. Sekarang latihan lengkapnya: membayangkan yang buruk, pandangan dari atas, empat kebajikan.",
+  tokohstoik: "Ajarannya sudah. Sekarang tiga hidup yang menjalankannya: kaisar, budak, dan penasihat.",
+  makna: "Pertanyaan terbesarnya terakhir: untuk apa semua ini? Frankl dan makna hidup.",
+  kontrol: "Semua ilmu sudah di tanganmu. Sekarang dirangkai jadi satu hari yang kamu pegang: pagi, siang, malam.",
+  sistem: "Bab terakhir. Bukan ilmu baru — sistem hidupmu yang kecil, jelas, dan bisa diulang besok.",
+};
 const SEMUA = [...DASAR, ...LANJUTAN];
 export const CHAPTERS: Chapter[] = URUTAN.map((id) => SEMUA.find((c) => c.id === id)).filter((c): c is Chapter => Boolean(c));
 

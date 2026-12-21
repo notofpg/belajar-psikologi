@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, FIELDS, type ApiResponse } from "./api";
 
-import { CHAPTERS, lessonId, type Quiz } from "./curriculum";
+import { ALUR_BAB, CHAPTERS, lessonId, type Quiz } from "./curriculum";
 import { CHECKLIST_DOOM, ETIKA, GLOSARIUM, KASUS, TOKOH, TUGAS, TUJUAN, type Kasus } from "./kuliah-data";
 import { pop } from "./music";
 import { SakaModeBadge } from "./SakaSettings";
@@ -190,6 +190,7 @@ function Silabus({ s, onLesson, onBack }: { s: State; onLesson: (ci: number, li:
             {open === ci && (
               <div className="flex flex-col gap-2.5 px-4 py-3">
                 <p className="text-sm font-semibold leading-relaxed">{c.desc}</p>
+                {ALUR_BAB[c.id] && <p className="text-sm font-semibold leading-relaxed" style={{ color: "var(--dim)" }}><b>Kenapa bab ini di sini:</b> {ALUR_BAB[c.id]}</p>}
                 <p className="font-display text-sm font-extrabold">Setelah bab ini kamu bisa:</p>
                 <ul className="flex flex-col gap-1">
                   {(TUJUAN[c.id] ?? []).map((t) => <li key={t} className="flex gap-2 text-sm font-semibold"><span aria-hidden style={{ color: c.dark }}>●</span>{t}</li>)}

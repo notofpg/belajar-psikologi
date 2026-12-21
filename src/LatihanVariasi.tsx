@@ -148,7 +148,7 @@ function Isian({ c, onBack, onSelesai }: { c: Chapter; onBack: () => void; onSel
   return (
     <div className="flex flex-col gap-3 py-2">
       <Kepala title="Isian Singkat" onBack={onBack} />
-      <Dim>Soal {i + 1} dari {soal.length} · {c.title}. Ketik kata atau frasa pendek dengan bahasamu sendiri.</Dim>
+      <Dim>Soal {i + 1} dari {soal.length} · {c.title}. Ketik kata atau frasa pendek dengan bahasamu sendiri — contohnya soal "gelombang emosi biasanya ______ kalau tidak dipanasi" cukup dijawab "turun".</Dim>
       <SakaBilang>{q.soal}</SakaBilang>
       <input aria-label="Jawaban isianmu" value={teks} onChange={(e) => setTeks(e.target.value)} disabled={cek !== null}
         onKeyDown={(e) => { if (e.key === "Enter" && teks.trim() && cek === null) setCek(isianBenar(teks, q.terima)); }}
@@ -291,7 +291,7 @@ function Pilah({ c, ci, onBack }: { c: Chapter; ci: number; onBack: () => void }
   return (
     <div className="flex flex-col gap-3 py-2">
       <Kepala title="Pilah Tiga Hal" onBack={onBack} />
-      <SakaBilang>Seret kartunya ke kotak yang tepat — atau ketuk kartu, lalu ketuk kotaknya. Ingat: perasaan bukan perintah, pikiran bukan fakta.</SakaBilang>
+      <SakaBilang>Seret kartunya ke kotak yang tepat — atau ketuk kartu, lalu ketuk kotaknya. Contoh dulu: <b>"dadaku panas"</b> itu Emosi, <b>"dia pasti benci aku"</b> itu Pikiran, <b>"aku keluar ruangan"</b> itu Tindakan. Ingat: perasaan bukan perintah, pikiran bukan fakta.</SakaBilang>
       <div className="flex flex-wrap gap-2">
         {sisa.map((k) => (
           <button key={k.teks} draggable aria-pressed={pilih === k.teks}
