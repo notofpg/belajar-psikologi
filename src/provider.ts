@@ -354,9 +354,9 @@ export async function testProviderKey(rawKey: string): Promise<ProviderTestResul
     };
   }
   let last: ProviderTestResult | null = null;
-  for (const model of models.slice(0, 4)) {
+  for (const model of models.slice(0, 6)) {
     try {
-      await chatOnce(provider, key, model, "Reply with exactly: OK", 8);
+      await chatOnce(provider, key, model, "Reply with exactly: OK", 256); // 8 token habis dimakan "berpikir" model baru
       return {
         ok: true,
         provider,
@@ -372,7 +372,7 @@ export async function testProviderKey(rawKey: string): Promise<ProviderTestResul
         ok: false, provider, status, model, models: models.slice(0, 40),
         title: d.title, cause: d.cause, fix: d.fix, testedAt,
       };
-      if (status !== null && [400, 401, 403, 429].includes(status)) break;
+      if (status !== null && [401, 403].includes(status)) break; // 429/400/404 itu per model
     }
   }
   return last as ProviderTestResult;
@@ -395,14 +395,14 @@ export async function generateWithProvider(
   }
   const order = [...new Set([preferredModel, ...knownModels].filter(Boolean) as string[])];
   let lastError: unknown = new Error(`Tidak ada model untuk key ${PROVIDER_LABEL[provider]} ini.`);
-  for (const model of order.slice(0, 4)) {
+  for (const model of order.slice(0, 6)) {
     try {
-      const text = await chatOnce(provider, key, model, prompt);
+      const text = await chatOnce(provider, key, model, prompt, 800);
       return { text, model };
     } catch (err) {
       lastError = err;
       const status = err instanceof ProviderHttpError ? err.status : null;
-      if (status !== null && [400, 401, 403, 429].includes(status)) break;
+      if (status !== null && [401, 403].includes(status)) break; // 429/400/404 itu per model
     }
   }
   throw lastError;

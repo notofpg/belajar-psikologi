@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, FIELDS, type ApiResponse } from "./api";
 import { ALUR_BAB, CHAPTERS, SAKA_LINES, TOTAL_LESSONS, lessonId, type Chapter, type Lesson, type Quiz } from "./curriculum";
-import { KuliahTab } from "./Kuliah";
+import { KuliahTab, SakaBerpikir } from "./Kuliah";
 import { SakaSettings } from "./SakaSettings";
 import { VideoKuliah } from "./VideoKuliah";
 import { DIKTAT } from "./diktat";
@@ -340,7 +340,7 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
       history: [],
     }),
     onSuccess: (r) => setJawabanSaka(r.reply),
-    onError: () => setJawabanSaka("Saka sedang tidak bisa menjawab sekarang. Materinya tetap punyamu; coba diskusi lagi nanti dari Ruang Kuliah."),
+    onError: (e) => setJawabanSaka(e instanceof Error && e.message ? `Aku belum bisa menjawab. ${e.message} Materinya tetap punyamu — kamu boleh lanjut, diskusinya bisa dicoba lagi kapan pun.` : "Saka sedang tidak bisa menjawab sekarang. Materinya tetap punyamu; coba diskusi lagi nanti dari Ruang Kuliah."),
   });
 
   const kindColor = lesson.kind === "Fakta ilmiah" ? "#1899d6" : lesson.kind === "Teori" ? "#e07f00" : lesson.kind === "Filsafat stoik" ? "#6d4bc4" : "#46a302";
@@ -385,6 +385,7 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
             onClick={() => { pop(); diskusi.mutate(tanya.trim()); }}>
             {diskusi.isPending ? "Saka sedang berpikir…" : "Diskusikan dengan Saka"}
           </button>
+          {diskusi.isPending && <SakaBerpikir />}
           {jawabanSaka && <Say src={sakaTenang} name="Saka" size={64}>{jawabanSaka}</Say>}
         </div>) },
       { langkah: "Cek paham · satu soal saja", canNext: cek !== null, nextLabel: "SELESAIKAN PERTEMUAN",

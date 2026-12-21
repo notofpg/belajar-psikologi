@@ -46,14 +46,21 @@ function tulis(keys: StoredKey[]) {
 export const daftarKey = (): KeyInfo[] =>
   baca().map(({ key, ...sisa }) => ({ ...sisa, masked: maskKey(key), providerLabel: PROVIDER_LABEL[sisa.provider] }));
 
-/** Key yang akan dicoba: yang aktif dulu, lalu key terhubung lain. */
+/**
+ * Key yang akan dicoba: yang aktif dulu, lalu yang terhubung, lalu sisanya.
+ * Key yang tes lamanya gagal TIDAK dibuang — keluhan user 2026-12-21:
+ * key sudah dipasang tapi AI terasa mati, karena model tersimpannya kosong/
+ * kena kuota dan tidak pernah dicari ulang. Sekarang askSaka menemukan
+ * ulang modelnya sendiri sebelum menyerah.
+ */
 function kandidat(): StoredKey[] {
-  const keys = baca().filter((k) => k.model);
+  const keys = baca();
   const aktif = keys.find((k) => k.aktif);
-  return [...(aktif ? [aktif] : []), ...keys.filter((k) => k.id !== aktif?.id && k.ok)];
+  const sisa = keys.filter((k) => k.id !== aktif?.id);
+  return [...(aktif ? [aktif] : []), ...sisa.filter((k) => k.ok), ...sisa.filter((k) => !k.ok)];
 }
 export function modeSaka(): { ai: boolean; label: string } {
-  const k = kandidat()[0];
+  const k = kandidat().find((x) => x.model) ?? kandidat()[0];
   if (k) return { ai: true, label: `AI milikmu: ${PROVIDER_LABEL[k.provider]}${k.model ? ` · ${k.model}` : ""}` };
   return { ai: false, label: "Mode lokal — bukan AI" };
 }
@@ -123,14 +130,35 @@ export async function askSaka(args: AskArgs): Promise<{ reply: string }> {
     `Murid: ${args.message}`, "Balas sebagai Saka.",
   ].filter(Boolean).join("\n\n");
   let terakhir: unknown = null;
-  for (const k of keys) {
-    try {
-      const r = await generateWithProvider(k.provider, k.key, k.model, k.models, prompt);
-      if (r.model !== k.model) tulis(baca().map((x) => (x.id === k.id ? { ...x, model: r.model, ok: true } : x)));
-      return { reply: r.text.trim() };
-    } catch (e) {
-      terakhir = e;
-      tulis(baca().map((x) => (x.id === k.id ? { ...x, ok: false, title: e instanceof Error ? e.message : "Gagal menghubungi provider" } : x)));
+  for (const awal of keys) {
+    let k = awal;
+    // Sembuh sendiri: key terpasang tapi modelnya kosong/belum pernah
+    // ditemukan (tes lama gagal) -> cari model nyata sekarang juga.
+    if (!k.model || !k.models.length) {
+      const r = await ujiKey(k.id).catch(() => null);
+      k = baca().find((x) => x.id === k.id) ?? k;
+      if (!k.model) { terakhir = new Error(r ? `${r.title}${r.fix ? ` ${r.fix}` : ""}` : "Model untuk key ini tidak ditemukan."); continue; }
+    }
+    for (let percobaan = 0; percobaan < 2; percobaan++) {
+      try {
+        const r = await generateWithProvider(k.provider, k.key, k.model, k.models, prompt);
+        tulis(baca().map((x) => (x.id === k.id ? { ...x, model: r.model, ok: true, title: `Terhubung — model ${r.model}` } : x)));
+        return { reply: r.text.trim() };
+      } catch (e) {
+        terakhir = e;
+        const status = (e as { status?: number | null })?.status;
+        const keyError = (e as { keyError?: boolean })?.keyError || status === 401 || status === 403;
+        // Semua model tersimpan gagal (kuota/pensiun): ambil daftar model
+        // terbaru untuk key ini sekali, lalu coba lagi dengan yang terbukti.
+        if (percobaan === 0 && !keyError && status !== null && status !== undefined) {
+          const r = await ujiKey(k.id).catch(() => null);
+          k = baca().find((x) => x.id === k.id) ?? k;
+          if (r?.ok && k.model) continue;
+          if (r && !r.ok) terakhir = new Error(`${r.title}${r.fix ? ` ${r.fix}` : ""}`);
+        }
+        tulis(baca().map((x) => (x.id === k.id ? { ...x, ok: false, title: terakhir instanceof Error ? terakhir.message : "Gagal menghubungi provider" } : x)));
+        break;
+      }
     }
   }
   // Error provider sudah bahasa Indonesia (provider.ts/gemini.ts). Jangan

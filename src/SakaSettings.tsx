@@ -58,6 +58,9 @@ export function SakaSettings() {
       <p className="mt-1 text-sm font-semibold leading-relaxed" style={{ color: "var(--dim)" }}>
         Cukup tempel key-nya. Gemini (AIza…/AQ.…), OpenAI (sk-…), Claude (sk-ant-…), OpenRouter (sk-or-…),
         dan Groq (gsk_…) terdeteksi sendiri, modelnya dipilih otomatis dan diuji nyata. Boleh banyak key, tidak ada batas.
+        Key dari Google AI Studio (AIza… lama atau AQ.… baru) dua-duanya bisa. Kalau satu model kena kuota gratis atau
+        sudah pensiun, Saka pindah model sendiri — key yang sudah terpasang tidak perlu dipasang ulang. Kalau tetap gagal,
+        penyebab persisnya dari Google ditulis di sini beserta cara membetulkannya.
         Key hanya tersimpan di Chrome perangkat ini, tidak dikirim ke server kami — kami tidak punya server.
       </p>
       <div className="mt-2.5 flex gap-2">

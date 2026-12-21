@@ -63,8 +63,9 @@ function patchFile(name, t) {
     t = "// File asli Muse Space belajar-psikologi (satu sumber). Adaptasi website\n"
       + "// hanya: api lokal Chrome (./api), gambar karakter teks (./characters-data),\n"
       + "// dan panel API key Saka di Profil. Tampilan/fitur tidak digambar ulang.\n" + t;
-    t = t.replace('import { KuliahTab } from "./Kuliah";',
-      'import { KuliahTab } from "./Kuliah";\nimport { SakaSettings } from "./SakaSettings";');
+    t = t.replace('import { KuliahTab, SakaBerpikir } from "./Kuliah";',
+      'import { KuliahTab, SakaBerpikir } from "./Kuliah";\nimport { SakaSettings } from "./SakaSettings";');
+    if (!t.includes('import { SakaSettings }')) throw new Error("App.tsx: impor Kuliah tidak ketemu, periksa manual");
     const bantuan = '      <section className="card px-4 py-3.5" style={{ borderColor: "var(--green)" }}>';
     if (!t.includes(bantuan)) throw new Error("App.tsx: kartu jalur bantuan tidak ketemu, periksa manual");
     t = t.replace(bantuan, `      <SakaSettings />\n\n${bantuan}`);
@@ -76,7 +77,7 @@ function patchFile(name, t) {
       "Di website semua catatan tersimpan hanya di Chrome pengguna (./api).");
     t = t.replace('import { pop } from "./music";',
       'import { pop } from "./music";\nimport { SakaModeBadge } from "./SakaSettings";');
-    const err = '    onError: () => setMsgs((m) => [...m, { role: "saka", text: "Aku sedang tidak bisa menjawab — sambungannya putus. Coba lagi sebentar lagi, pertanyaanmu tidak hilang dari kepalamu." }]),';
+    const err = '    onError: (e) => setMsgs((m) => [...m, { role: "saka", text: e instanceof Error && e.message ? `Aku belum bisa menjawab. ${e.message}` : "Aku sedang tidak bisa menjawab — sambungannya putus. Coba lagi sebentar lagi, pertanyaanmu tidak hilang dari kepalamu." }]),';
     if (!t.includes(err)) throw new Error("Kuliah.tsx: onError diskusi tidak ketemu, periksa manual");
     t = t.replace(err, '    onError: (e) => setMsgs((m) => [...m, { role: "saka", text: e instanceof Error && e.message ? `Aku belum bisa menjawab lewat AI-mu. ${e.message} Key bisa diperiksa di Profil > Otak Saka, atau hapus key-nya untuk kembali ke mode lokal.` : "Aku sedang tidak bisa menjawab — sambungannya putus. Coba lagi sebentar lagi." }]),');
     const back = '      <Back title="Diskusi dengan Saka" onBack={onBack} />';

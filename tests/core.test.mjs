@@ -206,3 +206,109 @@ test("pemutar YouTube tidak diblokir CSP sendiri (bug 2026-12-21: video tidak bi
   assert.match(layar, /enablejsapi=1/, "hidupnya pemutar dibuktikan, bukan diklaim");
   assert.doesNotMatch(layar, /loading="lazy"/, "pemutar yang diketuk harus langsung dimuat");
 });
+
+/* --- AI Saka dengan key uji (palsu) + respons Google simulasi, 2026-12-21 ---
+   Keluhan user: "AI belum berfungsi padahal udah di pasang api key" dan
+   jawaban lama. Bentuk error mengikuti dokumentasi Google (google.rpc:
+   error.status/message/details[].reason); key asli user tidak pernah diminta. */
+const { testGeminiKey, generateWithFallback, rankModels } = await import("../src/gemini.ts");
+const { askSaka } = await import("../src/saka-ai.ts");
+const jsonRes = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const gErr = (status, rpc, message, reason) => jsonRes(status, { error: { code: status, status: rpc, message, ...(reason ? { details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason }] } : {}) } });
+const gOk = (text) => jsonRes(200, { candidates: [{ content: { parts: [{ text }] }, finishReason: "STOP" }] });
+const DAFTAR = { models: [
+  { name: "models/gemini-4-carbon", supportedGenerationMethods: ["generateContent"] },
+  { name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] },
+  { name: "models/gemini-4-hydrogen", supportedGenerationMethods: ["generateContent"] },
+  { name: "models/gemini-3.8-flash", supportedGenerationMethods: ["generateContent"] },
+  { name: "models/gemini-3.1-flash-lite-image", supportedGenerationMethods: ["generateContent"] },
+  { name: "models/veo-4", supportedGenerationMethods: ["generateContent"] },
+  { name: "models/text-embedding-005", supportedGenerationMethods: ["embedContent"] },
+] };
+const pasangFetch = (tangani) => {
+  const panggilan = [];
+  globalThis.fetch = async (url, init = {}) => {
+    panggilan.push({ url: String(url), init });
+    return tangani(String(url), init, panggilan);
+  };
+  return panggilan;
+};
+
+test("key AQ. AI Studio: model kena kuota dilewati, bukan AI mati; header benar, berpikir ringan", async () => {
+  assert.deepEqual(rankModels(DAFTAR.models).slice(0, 3),
+    ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"], "ringan/gratis dulu, berbayar dan bukan-chat disingkirkan");
+  const panggilan = pasangFetch((url) => {
+    if (url.includes("/models?")) return jsonRes(200, DAFTAR);
+    if (url.includes("flash-lite")) return gErr(429, "RESOURCE_EXHAUSTED", "Generate content requests per day limit exceeded on Free Tier. quotaId GenerateRequestsPerDayPerProjectPerModel-FreeTier");
+    if (url.includes("hydrogen")) return gOk("OK");
+    return gErr(404, "NOT_FOUND", "model not found");
+  });
+  const r = await testGeminiKey("AQ." + "UjiPalsu".repeat(6));
+  assert.equal(r.ok, true, r.title);
+  assert.equal(r.model, "gemini-4-hydrogen", "429 per model turun ke model berikutnya");
+  assert.match(r.title, /dilewati/, "jujur soal model yang dilewati");
+  for (const c of panggilan) {
+    assert.ok(c.init.headers["x-goog-api-key"]?.startsWith("AQ."), "key lewat x-goog-api-key");
+    assert.equal(c.init.headers.Authorization, undefined, "Bearer membuat key AQ. ditolak 401");
+    assert.ok(!c.url.includes("AQ."), "key tidak pernah masuk URL");
+  }
+  const gen = panggilan.find((c) => c.url.includes("generateContent"));
+  assert.match(gen.init.body, /"thinkingLevel":"low"/, "berpikir diringankan supaya cepat");
+  assert.match(panggilan[0].url, /pageSize=1000/, "daftar model tidak terpotong 100");
+});
+
+test("error Google dibaca isinya: key tidak valid, AQ. 401, kuota 0 — bahasa Indonesia + cara betulkan", async () => {
+  pasangFetch(() => gErr(400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.", "API_KEY_INVALID"));
+  let r = await testGeminiKey("AIza" + "UjiPalsu".repeat(4));
+  assert.equal(r.ok, false);
+  assert.match(r.title, /tidak valid/);
+  assert.match(r.fix, /Google AI Studio/);
+  assert.match(r.fix, /Kata Google/, "pesan asli Google ikut, bukan tebakan");
+
+  pasangFetch(() => gErr(401, "UNAUTHENTICATED", "API key not valid. Please pass a valid API key.", "ACCESS_TOKEN_TYPE_UNSUPPORTED"));
+  r = await testGeminiKey("AQ." + "UjiPalsu".repeat(6));
+  assert.match(r.title, /belum menerima key AQ/);
+  assert.match(r.fix, /proyek baru/);
+
+  pasangFetch((url) => url.includes("/models?") ? jsonRes(200, DAFTAR)
+    : gErr(429, "RESOURCE_EXHAUSTED", "Quota exceeded, limit: 0, model: gemini"));
+  r = await testGeminiKey("AQ." + "UjiPalsu".repeat(6));
+  assert.equal(r.ok, false);
+  assert.match(r.title, /tidak termasuk gratis|kuota 0/);
+});
+
+test("chat: model tersimpan kena kuota turun sendiri; setelan ditolak 400 diulang polos", async () => {
+  let percobaanFlash = 0;
+  pasangFetch((url, init) => {
+    if (url.includes("flash-lite")) return gErr(429, "RESOURCE_EXHAUSTED", "per day limit exceeded");
+    if (url.includes("3.8-flash")) {
+      percobaanFlash++;
+      if (String(init.body).includes("thinkingConfig")) return gErr(400, "INVALID_ARGUMENT", "thinking_level not supported");
+      return gOk("Duduk sini. Satu langkah kecil hari ini.");
+    }
+    return gErr(404, "NOT_FOUND", "no");
+  });
+  const r = await generateWithFallback("AQ." + "UjiPalsu".repeat(6), "gemini-3.5-flash-lite",
+    ["gemini-3.5-flash-lite", "gemini-3.8-flash"], "halo");
+  assert.equal(r.model, "gemini-3.8-flash");
+  assert.match(r.text, /langkah kecil/);
+  assert.equal(percobaanFlash, 2, "400 setelan diulang polos sekali, bukan gagal");
+});
+
+test("key yang sudah terpasang tapi tes lamanya gagal sembuh sendiri saat ditanya", async () => {
+  store.set("belajar-psikologi-ai-keys-v1", JSON.stringify([{
+    id: 1, key: "AQ." + "UjiPalsu".repeat(6), provider: "gemini", model: null, models: [],
+    ok: false, aktif: true, title: "Batas penggunaan tercapai (429)", testedAt: "",
+  }]));
+  pasangFetch((url) => {
+    if (url.includes("/models?")) return jsonRes(200, DAFTAR);
+    if (url.includes("flash-lite")) return gErr(429, "RESOURCE_EXHAUSTED", "per day limit exceeded");
+    return gOk("Aku di sini. Emosi itu gelombang, bukan perintah.");
+  });
+  const r = await askSaka({ message: "kenapa aku marah terus?", context: "", history: [] });
+  assert.match(r.reply, /gelombang/, "tanpa user menekan Tes lagi atau memasang ulang key");
+  const tersimpan = JSON.parse(store.get("belajar-psikologi-ai-keys-v1"))[0];
+  assert.equal(tersimpan.ok, true);
+  assert.ok(tersimpan.model, "model yang terbukti disimpan");
+  store.delete("belajar-psikologi-ai-keys-v1");
+});

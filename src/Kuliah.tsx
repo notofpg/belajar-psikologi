@@ -42,6 +42,19 @@ export function SakaSay({ children, tenang }: { children: React.ReactNode; tenan
 }
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="font-display text-2xl font-extrabold leading-tight">{children}</h2>;
 const Dim = ({ children }: { children: React.ReactNode }) => <p className="text-sm font-semibold leading-relaxed" style={{ color: "var(--dim)" }}>{children}</p>;
+
+/** Penanda menunggu yang jujur: detiknya jalan, dan bila lama dikatakan lama. */
+export function SakaBerpikir() {
+  const [detik, setDetik] = useState(0);
+  useEffect(() => { const id = setInterval(() => setDetik((d) => d + 1), 1000); return () => clearInterval(id); }, []);
+  return (
+    <p role="status" className="text-sm font-bold leading-relaxed" style={{ color: "var(--dim)" }}>
+      Saka sedang berpikir… {detik > 0 ? `${detik} detik` : ""}
+      {detik >= 8 && detik < 20 ? " — agak lama, biasanya karena jaringan atau server AI-nya sibuk. Pertanyaanmu tidak hilang." : ""}
+      {detik >= 20 ? " — lama sekali. Kalau gagal, penyebabnya akan kutulis jelas di sini, bukan diam saja." : ""}
+    </p>
+  );
+}
 const Label = ({ t }: { t: string }) => (
   <span className="rounded-full px-2.5 py-0.5 font-display text-[11px] font-extrabold text-white"
     style={{ background: t === "Fakta ilmiah" ? "#1899d6" : t === "Teori" ? "#e07f00" : t === "Filsafat stoik" ? "#6d4bc4" : "#46a302" }}>{t}</span>
@@ -679,9 +692,9 @@ function Tugas({ s, onBack }: { s: State; onBack: () => void }) {
       save.mutate({ kind: "refleksi", refId: CHAPTERS[bab]?.id ?? "", title: `Refleksi: ${CHAPTERS[bab]?.title}`,
         detail: `${refleksi.trim()}\n\n— Umpan balik Saka:\n${r.reply}` });
     },
-    onError: () => {
+    onError: (e) => {
       save.mutate({ kind: "refleksi", refId: CHAPTERS[bab]?.id ?? "", title: `Refleksi: ${CHAPTERS[bab]?.title}`, detail: refleksi.trim() });
-      setFeedback("Refleksimu tersimpan. Saka sedang tidak bisa menjawab sekarang — periksa key di Profil > Otak Saka, lalu coba lagi.");
+      setFeedback(`Refleksimu tersimpan. Saka belum bisa memberi umpan balik: ${e instanceof Error && e.message ? e.message : "sambungannya putus, coba lagi sebentar lagi."}`);
     },
   });
   return (
@@ -757,7 +770,7 @@ function Diskusi({ s, onBack }: { s: State; onBack: () => void }) {
           </figure>
         </div>
       ))}
-      {ask.isPending && <Dim>Saka sedang berpikir…</Dim>}
+      {ask.isPending && <SakaBerpikir />}
       <div ref={endRef} />
       {msgs.length <= 1 && (
         <div className="flex flex-col gap-2">
