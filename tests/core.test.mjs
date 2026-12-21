@@ -21,10 +21,11 @@ const { isianBenar } = await import("../src/LatihanVariasi.tsx");
 const { detectProvider, extractProviderKey, providerDiagnostic } = await import("../src/provider.ts");
 const { tanggapanLokal, modeSaka } = await import("../src/saka-ai.ts");
 const { api } = await import("../src/api.ts");
+const { VIDEO_YT } = await import("../src/VideoYoutube.tsx");
 
-test("kurikulum kuliah utuh: 14 bab, 56 pelajaran, semua berisi nyata", () => {
-  assert.equal(CHAPTERS.length, 14);
-  assert.equal(TOTAL_LESSONS, 56);
+test("kurikulum kuliah utuh: 36 bab, 144 pelajaran, semua berisi nyata", () => {
+  assert.equal(CHAPTERS.length, 36);
+  assert.equal(TOTAL_LESSONS, 144);
   for (const c of CHAPTERS) {
     assert.equal(c.lessons.length, 4, c.id);
     assert.ok((TUJUAN[c.id] ?? []).length >= 3, `tujuan ${c.id}`);
@@ -150,4 +151,20 @@ test("tidak ada liga, tidak ada secret, aset teks lengkap", () => {
   assert.match(readFileSync(join(akar, "src/characters-data.ts"), "utf8"), /data:image\/webp;base64,/);
   // Jalur bantuan ada di aplikasi.
   assert.match(teks, /SEJIWA/); assert.match(teks, /119/); assert.match(teks, /112/);
+});
+
+test("perpustakaan YouTube pilihan: terverifikasi, lengkap, terhubung bab", () => {
+  assert.equal(VIDEO_YT.length, 22);
+  const ids = new Set(VIDEO_YT.map((v) => v.id));
+  assert.equal(ids.size, 22, "tidak ada video duplikat");
+  for (const v of VIDEO_YT) {
+    assert.match(v.id, /^[A-Za-z0-9_-]{11}$/, v.judul);
+    assert.ok(v.judul.length > 10 && v.kanal && v.detik > 60, v.id);
+    assert.equal(v.poin.length, 3, v.id);
+    assert.ok(v.kenapa.length > 15 && v.refleksi.length > 10, v.id);
+    assert.ok(v.bab.length >= 1 && v.bab.every((b) => CHAPTERS.some((c) => c.id === b)), `${v.id}: bab terkait nyata`);
+  }
+  assert.ok(VIDEO_YT.some((v) => v.bahasa === "Indonesia") && VIDEO_YT.some((v) => v.bahasa === "Inggris"));
+  const lama = ["pengantar","otak","kognitif","emosi","kepribadian","perkembangan","sosial","abnormal","konseling","positif","kebiasaan","stoik","riset","sistem"];
+  for (const id of lama) assert.ok(CHAPTERS.some((c) => c.id === id), `id bab lama ${id} tetap ada, progres aman`);
 });

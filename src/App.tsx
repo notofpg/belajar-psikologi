@@ -7,6 +7,7 @@ import { api, FIELDS, type ApiResponse } from "./api";
 import { CHAPTERS, SAKA_LINES, TOTAL_LESSONS, lessonId, type Chapter, type Lesson, type Quiz } from "./curriculum";
 import { KuliahTab } from "./Kuliah";
 import { SakaSettings } from "./SakaSettings";
+import { VideoYoutube, VIDEO_YT } from "./VideoYoutube";
 import { clearOwnMusic, loadOwnMusic, musicOn, onMusicChange, pop, refreshMusicSource, saveOwnMusic, setMusic, setSound, soundOn } from "./music";
 import { sakaImg as saka, sakaTenangImg as sakaTenang, naraImg as nara, kamuCowokImg as kamuCowok, kamuCewekImg as kamuCewek } from "./characters-data";
 
@@ -342,6 +343,7 @@ export function App() {
   const [open, setOpen] = useState<{ ci: number; li: number } | null>(null);
   const [exam, setExam] = useState<number | null>(null);
   const [breathing, setBreathing] = useState(false);
+  const [ytBab, setYtBab] = useState<string | null>(null);
   useSyncExternalStore(onMusicChange, () => `${musicOn}-${soundOn}`);
 
   if (q.isPending) return (
@@ -442,7 +444,7 @@ export function App() {
               <Icon n="grad" s={30} />
               <span className="min-w-0 flex-1">
                 <span className="block font-display text-[17px] font-extrabold leading-tight">Ruang Kuliah Lengkap</span>
-                <span className="text-xs font-bold opacity-90">Video · latihan variasi · lab · UTS/UAS</span>
+                <span className="text-xs font-bold opacity-90">{CHAPTERS.length} bab · {TOTAL_LESSONS} pelajaran · video Saka & YouTube</span>
               </span>
               <span aria-hidden className="font-display text-2xl font-extrabold">›</span>
             </button>
@@ -452,7 +454,7 @@ export function App() {
           </div>
         )}
 
-        {tab === "peta" && <PathMap s={s} done={done} next={next} onLesson={(ci, li) => setOpen({ ci, li })} onExam={setExam} />}
+        {tab === "peta" && <PathMap s={s} done={done} next={next} onLesson={(ci, li) => setOpen({ ci, li })} onExam={setExam} onYoutube={setYtBab} />}
         {tab === "kuliah" && <KuliahTab s={s} onLesson={(ci, li) => setOpen({ ci, li })} onBreathing={() => setBreathing(true)} onJournal={() => setTab("jurnal")} />}
         {tab === "jurnal" && <JournalTab s={s} />}
         {tab === "profil" && <ProfileTab s={s} kamu={kamu} streak={streak} />}
@@ -476,6 +478,11 @@ export function App() {
         </div>
       )}
       {open && <LessonRunner ci={open.ci} li={open.li} character={s.profile.character} onClose={() => setOpen(null)} />}
+      {ytBab && (
+        <div className="fixed inset-0 z-40 overflow-y-auto" style={{ background: "var(--bg)" }} role="dialog" aria-label="Video YouTube bab ini">
+          <div className="pt-safe pb-safe mx-auto w-full max-w-xl px-4"><VideoYoutube babAwal={ytBab} onBack={() => setYtBab(null)} /></div>
+        </div>
+      )}
       {exam !== null && <ExamRunner ci={exam} onClose={() => setExam(null)} />}
     </div>
   );
@@ -522,9 +529,9 @@ function Welcome({ onDone }: { onDone: () => void }) {
   );
 }
 
-function PathMap({ s, done, next, onLesson, onExam }: {
+function PathMap({ s, done, next, onLesson, onExam, onYoutube }: {
   s: State; done: Set<string>; next: { ci: number; li: number } | null;
-  onLesson: (ci: number, li: number) => void; onExam: (ci: number) => void;
+  onLesson: (ci: number, li: number) => void; onExam: (ci: number) => void; onYoutube: (bab: string) => void;
 }) {
   const currentRef = useRef<HTMLDivElement>(null);
   useEffect(() => { currentRef.current?.scrollIntoView({ block: "center" }); }, []);
@@ -574,6 +581,11 @@ function PathMap({ s, done, next, onLesson, onExam }: {
               <Icon n="star" s={19} />
               Ujian bab {ci + 1}{examRow ? ` · terbaik ${examRow.bestScore}/${examRow.total}${passed ? " · lulus" : ""}` : " · pengulangan"}
             </button>
+            {VIDEO_YT.some((v) => v.bab.includes(c.id)) && (
+              <button onClick={() => { pop(); onYoutube(c.id); }} className="btn btn-soft -mt-3 mb-5 flex w-full items-center justify-center gap-2 py-2.5 text-sm">
+                ▶ Video YouTube bab ini ({VIDEO_YT.filter((v) => v.bab.includes(c.id)).length})
+              </button>
+            )}
           </section>
         );
       })}

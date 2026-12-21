@@ -3,9 +3,11 @@
 // Isi video sendiri diambil dari kurikulum asli (curriculum.ts) supaya satu
 // sumber: materi, contoh nyata, dan latihan yang sama dengan pelajarannya.
 
+import { DIAGRAM2, ISIAN2, ISTILAH2 } from "./kurikulum-lanjutan-data";
+
 export interface Diagram { judul: string; simpul: string[]; keterangan: string }
 
-export const DIAGRAM: Record<string, Diagram> = {
+const DIAGRAM_DASAR: Record<string, Diagram> = {
   pengantar: { judul: "Tiga hal di dalam dirimu", simpul: ["Kejadian", "Pikiran", "Perasaan", "Jeda", "Tindakan"], keterangan: "Pikiran dan perasaan tidak sama dengan tindakan. Di jeda itulah kendali diri tinggal." },
   otak: { judul: "Otak cepat lawan otak pelan", simpul: ["Pemicu", "Otak cepat: mau sekarang", "Jeda 10 menit", "Otak pelan ikut menimbang", "Pilihan sadar"], keterangan: "Jeda memberi waktu supaya rem otak sempat ikut bicara." },
   kognitif: { judul: "Dari kejadian ke reaksi", simpul: ["Kejadian", "Pikiran otomatis", "Periksa buktinya", "Tafsir yang adil", "Reaksi baru"], keterangan: "Bukan kejadiannya saja, tafsirmu ikut menentukan rasanya." },
@@ -26,7 +28,7 @@ export interface Isian { soal: string; terima: string[]; jawab: string; kenapa: 
 
 // Isian singkat: ketik sendiri, bukan memilih. Diterima bila mengandung
 // kata kunci yang benar (bahasa bebas, tidak harus persis).
-export const ISIAN: Record<string, Isian[]> = {
+const ISIAN_DASAR: Record<string, Isian[]> = {
   pengantar: [
     { soal: "\"Aku ini memang orang gagal\" — itu bukan fakta, itu sebuah ______ yang belum tentu benar.", terima: ["pikiran", "tafsir", "kalimat"], jawab: "pikiran", kenapa: "Pikiran adalah kalimat di kepala. Ia bisa diperiksa buktinya." },
     { soal: "Saat emosi memuncak, langkah pertama sebelum bertindak adalah ______.", terima: ["jeda", "napas", "berhenti", "diam sebentar", "sebut"], jawab: "jeda (napas, sebut nama emosinya)", kenapa: "Keputusan di puncak emosi biasanya disesali." },
@@ -87,7 +89,7 @@ export const ISIAN: Record<string, Isian[]> = {
 
 // Istilah glosarium per bab untuk Cocokkan Konsep (nama harus sama persis
 // dengan GLOSARIUM di kuliah-data.ts).
-export const ISTILAH_BAB: Record<string, string[]> = {
+const ISTILAH_DASAR: Record<string, string[]> = {
   pengantar: ["Emosi", "Kognitif", "Mindfulness", "Hipotesis"],
   otak: ["Dopamin", "Memori kerja", "Perhatian (atensi)", "Pavlov / pengondisian klasik"],
   kognitif: ["Pikiran otomatis", "Bias konfirmasi", "Reframing", "Tafsir (appraisal)"],
@@ -125,3 +127,7 @@ export const PILAH: { teks: string; kategori: PilahKategori }[] = [
   { teks: "\"Diskon ini tidak akan datang lagi\"", kategori: "Pikiran" },
   { teks: "Tunda 24 jam, putuskan besok", kategori: "Tindakan" },
 ];
+
+export const DIAGRAM: Record<string, Diagram> = { ...DIAGRAM_DASAR, ...DIAGRAM2 };
+export const ISIAN: Record<string, Isian[]> = { ...ISIAN_DASAR, ...ISIAN2 };
+export const ISTILAH_BAB: Record<string, string[]> = { ...ISTILAH_DASAR, ...ISTILAH2 };

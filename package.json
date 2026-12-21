@@ -4,7 +4,7 @@
     "react": "^19.2.5",
     "react-dom": "^19.2.5"
   },
-  "description": "Belajar Psikologi — kuliah psikologi dan stoik dari dasar bersama Saka si serigala: 14 bab, video kuliah, latihan variasi, praktikum, studi kasus, praktek, ujian, transkrip. PWA mandiri, progres hanya di Chrome pengguna, Saka memakai API key milik pengguna atau mode lokal.",
+  "description": "Belajar Psikologi — kuliah psikologi dan stoik dari dasar bersama Saka si serigala: 36 bab, 144 pelajaran, video kuliah, latihan variasi, praktikum, studi kasus, praktek, ujian, transkrip. PWA mandiri, progres hanya di Chrome pengguna, Saka memakai API key milik pengguna atau mode lokal.",
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.5",

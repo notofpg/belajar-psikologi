@@ -3,6 +3,8 @@
 // "Fakta" (didukung riset kuat), "Teori" (kerangka para ahli, masih diperdebatkan sebagian),
 // "Filsafat" (pendapat stoik, bukan sains), "Keterampilan" (latihan praktis).
 
+import { LANJUTAN } from "./kurikulum-lanjutan";
+
 export type Kind = "Fakta ilmiah" | "Teori" | "Filsafat stoik" | "Keterampilan";
 export interface Quiz { q: string; o: string[]; a: number; why: string }
 export interface Lesson {
@@ -14,7 +16,7 @@ export interface Chapter { id: string; semester: string; title: string; desc: st
 
 const q = (q: string, o: string[], a: number, why: string): Quiz => ({ q, o, a, why });
 
-export const CHAPTERS: Chapter[] = [
+const DASAR: Chapter[] = [
 {
   id: "pengantar", semester: "Semester 1", title: "Pengantar Psikologi",
   desc: "Psikologi itu ilmu apa, dan kenapa pikiran, perasaan, dan tindakan itu tiga hal berbeda.",
@@ -618,6 +620,15 @@ export const CHAPTERS: Chapter[] = [
   ],
 },
 ];
+
+// 14 bab dasar + 22 bab lanjutan disisipkan menurut tema. Id bab lama
+// tidak berubah, jadi progres, ujian, dan posisi pengguna tetap aman.
+const URUTAN = ["pengantar","kesadaran","otak","kognitif","cbt","emosi","regulasi","marah","cemas","sedih",
+  "kepribadian","ego","freud","perkembangan","sosial","relasi","komunikasi","abnormal","trauma","konseling",
+  "act","mindfulness","positif","karakter","kebiasaan","nafsu","dopamin","prokrastinasi","identitas",
+  "stoik","stoik2","tokohstoik","makna","riset","kontrol","sistem"];
+const SEMUA = [...DASAR, ...LANJUTAN];
+export const CHAPTERS: Chapter[] = URUTAN.map((id) => SEMUA.find((c) => c.id === id)).filter((c): c is Chapter => Boolean(c));
 
 export const lessonId = (ci: number, li: number) => `${CHAPTERS[ci]?.id}-${li + 1}`;
 export const TOTAL_LESSONS = CHAPTERS.reduce((n, c) => n + c.lessons.length, 0);

@@ -1,8 +1,9 @@
 // Isi kuliah Belajar Psikologi: silabus, studi kasus, glosarium, tokoh,
 // etika, tugas. Bahasa sederhana, konsep dijaga benar, tanpa statistik karangan.
 import type { Quiz } from "./curriculum";
+import { GLOSARIUM2, TUJUAN2 } from "./kurikulum-lanjutan-data";
 
-export const TUJUAN: Record<string, string[]> = {
+const TUJUAN_DASAR: Record<string, string[]> = {
   pengantar: ["Menjelaskan psikologi sebagai ilmu yang diuji dengan bukti", "Membedakan pikiran, perasaan, dan tindakan", "Memberi jeda sebelum bereaksi"],
   otak: ["Mengenal peran otak, badan, tidur, dan dopamin", "Paham kenapa notifikasi terasa mendesak", "Merawat badan supaya pikiran lebih stabil"],
   kognitif: ["Mengenali tafsir dan pikiran otomatis", "Memeriksa pikiran: fakta atau dugaan?", "Mengganti tafsir yang menyiksa dengan yang adil"],
@@ -65,7 +66,7 @@ export const KASUS: Kasus[] = [
     pelajaran: "Yang membedakan orang berubah bukan tidak pernah jatuh, tapi cepat bangkit tanpa drama." },
 ];
 
-export const GLOSARIUM: [string, string, string][] = [
+const GLOSARIUM_DASAR: [string, string, string][] = [
   ["Affect labeling", "Fakta ilmiah", "Menyebut nama emosi ('aku sedang cemas'). Membantu otak menenangkannya."],
   ["Amor fati", "Filsafat stoik", "Mencintai nasib: menerima yang terjadi sebagai bahan, bukan musuh."],
   ["Asertif", "Keterampilan", "Menyampaikan kebutuhan dengan jelas dan hormat, tanpa menyerang atau mengalah terus."],
@@ -142,3 +143,6 @@ export const CHECKLIST_DOOM = [
   "Jam tidur ditentukan, ada alarm pengingat",
   "Pengganti siap: buku, air minum, atau jurnal di dekat kasur",
 ];
+
+export const TUJUAN: Record<string, string[]> = { ...TUJUAN_DASAR, ...TUJUAN2 };
+export const GLOSARIUM: [string, string, string][] = [...GLOSARIUM_DASAR, ...GLOSARIUM2];

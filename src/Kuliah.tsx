@@ -11,6 +11,7 @@ import { pop } from "./music";
 import { SakaModeBadge } from "./SakaSettings";
 import { sakaImg as saka, sakaTenangImg as sakaTenang, kamuCowokImg as kamuCowok, kamuCewekImg as kamuCewek } from "./characters-data";
 import { VideoKuliah } from "./VideoKuliah";
+import { VideoYoutube, VIDEO_YT } from "./VideoYoutube";
 import { LatihanVariasi } from "./LatihanVariasi";
 
 export type State = ApiResponse<typeof api, "getState">;
@@ -108,7 +109,7 @@ function RecordList({ records, kosong }: { records: Rec[]; kosong: string }) {
   );
 }
 
-type View = "hub" | "video" | "latihan" | "silabus" | "lab" | "kasus" | "praktek" | "tugas" | "diskusi" | "ujian" | "transkrip" | "perpustakaan";
+type View = "youtube" | "hub" | "video" | "latihan" | "silabus" | "lab" | "kasus" | "praktek" | "tugas" | "diskusi" | "ujian" | "transkrip" | "perpustakaan";
 
 export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
   s: State; onLesson: (ci: number, li: number) => void; onBreathing: () => void; onJournal: () => void;
@@ -117,6 +118,7 @@ export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
   const [latihanCi, setLatihanCi] = useState(0);
   useEffect(() => { document.querySelector("main")?.scrollTo({ top: 0 }); }, [view]);
   const back = () => setView("hub");
+  if (view === "youtube") return <VideoYoutube onBack={back} />;
   if (view === "video") return <VideoKuliah s={s} onBack={back} onLatihan={(ci) => { setLatihanCi(ci); setView("latihan"); }} />;
   if (view === "latihan") return <LatihanVariasi key={latihanCi} s={s} awalCi={latihanCi} onBack={back} onMenu={(v) => setView(v)} onVideo={() => setView("video")} />;
   if (view === "silabus") return <Silabus s={s} onLesson={onLesson} onBack={back} />;
@@ -133,6 +135,7 @@ export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
   const passed = s.exams.filter((e) => e.total > 0 && e.bestScore / e.total >= 0.7).length;
   const menu: { id: View; ikon: string; judul: string; isi: string; warna: string }[] = [
     { id: "video", ikon: "▶️", judul: "Video Kuliah Saka", isi: `${CHAPTERS.length} video tutorial bab · papan, contoh nyata, subtitle · ${n("video")} selesai`, warna: "#6d4bc4" },
+    { id: "youtube", ikon: "📺", judul: "Video YouTube Pilihan", isi: `${VIDEO_YT.length} video Satu Persen, TED, CrashCourse, stoik · embed resmi`, warna: "#c24454" },
     { id: "latihan", ikon: "🧩", judul: "Latihan Variasi", isi: "Isian, urutan, cocokkan, pilah, roleplay, ujian campuran", warna: "#e07f00" },
     { id: "silabus", ikon: "📋", judul: "Silabus & Tujuan", isi: `${CHAPTERS.length} bab, 8 semester, tujuan tiap bab`, warna: "#9069e0" },
     { id: "lab", ikon: "🔬", judul: "Praktikum / Lab", isi: `Reaksi, memori, Stroop, observasi · ${n("lab") + n("observasi")} hasil`, warna: "#1899d6" },

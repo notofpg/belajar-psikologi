@@ -16,10 +16,10 @@ const standaloneSrc = join(root, "src");
 const apply = process.argv.includes("--apply");
 
 // File bersama apa adanya.
-const SHARED = ["curriculum.ts", "kuliah-data.ts", "video-latihan-data.ts"];
+const SHARED = ["curriculum.ts", "kurikulum-lanjutan.ts", "kurikulum-lanjutan-data.ts", "kuliah-data.ts", "video-latihan-data.ts"];
 // File bersama dengan tambalan runtime website (impor api lokal, gambar
 // teks, panel Otak Saka, label mode Saka). Tampilan dan fitur tidak berubah.
-const PATCHED = ["App.tsx", "Kuliah.tsx", "VideoKuliah.tsx", "LatihanVariasi.tsx"];
+const PATCHED = ["App.tsx", "Kuliah.tsx", "VideoKuliah.tsx", "VideoYoutube.tsx", "LatihanVariasi.tsx"];
 const ADAPTERS = [
   "api.ts", "saka-ai.ts", "SakaSettings.tsx", "provider.ts", "gemini.ts",
   "music.ts", "main.tsx", "theme.css", "characters-data.ts", "vite-env.d.ts",
