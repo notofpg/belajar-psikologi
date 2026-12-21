@@ -134,17 +134,17 @@ export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
   const n = (k: string) => s.records.filter((r) => r.kind === k).length;
   const passed = s.exams.filter((e) => e.total > 0 && e.bestScore / e.total >= 0.7).length;
   const menu: { id: View; ikon: string; judul: string; isi: string; warna: string }[] = [
-    { id: "video", ikon: "▶️", judul: "Video Kuliah Saka", isi: `${CHAPTERS.length} video tutorial bab · papan, contoh nyata, subtitle · ${n("video")} selesai`, warna: "#6d4bc4" },
+    { id: "video", ikon: "▶️", judul: "Video Kuliah Saka", isi: `${CHAPTERS.length} video tutorial mata kuliah · papan, contoh nyata, subtitle · ${n("video")} selesai`, warna: "#6d4bc4" },
     { id: "youtube", ikon: "📺", judul: "Video YouTube Pilihan", isi: `${VIDEO_YT.length} video Satu Persen, TED, CrashCourse, stoik · embed resmi`, warna: "#c24454" },
     { id: "latihan", ikon: "🧩", judul: "Latihan Variasi", isi: "Isian, urutan, cocokkan, pilah, roleplay, ujian campuran", warna: "#e07f00" },
-    { id: "silabus", ikon: "📋", judul: "Silabus & Tujuan", isi: `${CHAPTERS.length} bab, 8 semester, tujuan tiap bab`, warna: "#9069e0" },
+    { id: "silabus", ikon: "📋", judul: "Silabus & Tujuan", isi: `${CHAPTERS.length} mata kuliah, 8 semester, tujuan tiap mata kuliah`, warna: "#9069e0" },
     { id: "lab", ikon: "🔬", judul: "Praktikum / Lab", isi: `Reaksi, memori, Stroop, observasi · ${n("lab") + n("observasi")} hasil`, warna: "#1899d6" },
     { id: "kasus", ikon: "🗂️", judul: "Studi Kasus", isi: `${KASUS.length} kasus hidup nyata untuk dianalisis`, warna: "#e07f00" },
     { id: "praktek", ikon: "🧘", judul: "Praktek Emosi & Nafsu", isi: `Tunda keinginan, anti-scroll, asertif · ${n("praktek")} laporan`, warna: "#46a302" },
     { id: "tugas", ikon: "✍️", judul: "Tugas & Refleksi", isi: "Tugas mingguan dan presentasi ke Saka", warna: "#e05f6e" },
     { id: "diskusi", ikon: "💬", judul: "Diskusi dengan Saka", isi: "Tanya materi apa saja ke gurumu", warna: "#6d4bc4" },
-    { id: "ujian", ikon: "📝", judul: "UTS · UAS · Remedial", isi: "Ujian tengah dan akhir tiap bab", warna: "#c2447c" },
-    { id: "transkrip", ikon: "🎓", judul: "Transkrip & Sertifikat", isi: `${passed} bab lulus · nilai dan IPK belajarmu`, warna: "#b8860b" },
+    { id: "ujian", ikon: "📝", judul: "UTS · UAS · Remedial", isi: "Ujian tengah dan akhir tiap mata kuliah", warna: "#c2447c" },
+    { id: "transkrip", ikon: "🎓", judul: "Transkrip & Sertifikat", isi: `${passed} mata kuliah lulus · nilai dan IPK belajarmu`, warna: "#b8860b" },
     { id: "perpustakaan", ikon: "📚", judul: "Perpustakaan", isi: "Istilah, tokoh, etika, jalur bantuan", warna: "#147a5e" },
   ];
   return (
@@ -175,7 +175,7 @@ function Silabus({ s, onLesson, onBack }: { s: State; onLesson: (ci: number, li:
   return (
     <div className="flex flex-col gap-3 py-2">
       <Back title="Silabus Kuliah" onBack={onBack} />
-      <Dim>Delapan semester, dari pengantar sampai sistem hidupmu. Tiap bab 3 SKS, 4 pelajaran, diakhiri UAS. Ketuk bab untuk melihat tujuannya.</Dim>
+      <Dim>Delapan semester, dari pengantar sampai sistem hidupmu. Tiap mata kuliah 3 SKS, 4 pertemuan, diakhiri UAS. Ketuk mata kuliah untuk melihat tujuannya.</Dim>
       {CHAPTERS.map((c, ci) => {
         const doneN = c.lessons.filter((_, li) => done.has(lessonId(ci, li))).length;
         const exam = s.exams.find((e) => e.chapterId === c.id);
@@ -185,13 +185,13 @@ function Silabus({ s, onLesson, onBack }: { s: State; onLesson: (ci: number, li:
               aria-expanded={open === ci} onClick={() => { pop(); setOpen(open === ci ? null : ci); }}>
               <span className="text-[11px] font-black uppercase tracking-wide opacity-85">{c.semester} · Bab {ci + 1} · 3 SKS</span>
               <span className="block font-display text-lg font-extrabold leading-tight">{c.title}</span>
-              <span className="text-xs font-extrabold opacity-95">{doneN}/{c.lessons.length} pelajaran{exam ? ` · ujian terbaik ${exam.bestScore}/${exam.total}` : ""}</span>
+              <span className="text-xs font-extrabold opacity-95">{doneN}/{c.lessons.length} pertemuan{exam ? ` · ujian terbaik ${exam.bestScore}/${exam.total}` : ""}</span>
             </button>
             {open === ci && (
               <div className="flex flex-col gap-2.5 px-4 py-3">
                 <p className="text-sm font-semibold leading-relaxed">{c.desc}</p>
-                {ALUR_BAB[c.id] && <p className="text-sm font-semibold leading-relaxed" style={{ color: "var(--dim)" }}><b>Kenapa bab ini di sini:</b> {ALUR_BAB[c.id]}</p>}
-                <p className="font-display text-sm font-extrabold">Setelah bab ini kamu bisa:</p>
+                {ALUR_BAB[c.id] && <p className="text-sm font-semibold leading-relaxed" style={{ color: "var(--dim)" }}><b>Kenapa mata kuliah ini di sini:</b> {ALUR_BAB[c.id]}</p>}
+                <p className="font-display text-sm font-extrabold">Setelah mata kuliah ini kamu bisa:</p>
                 <ul className="flex flex-col gap-1">
                   {(TUJUAN[c.id] ?? []).map((t) => <li key={t} className="flex gap-2 text-sm font-semibold"><span aria-hidden style={{ color: c.dark }}>●</span>{t}</li>)}
                 </ul>
@@ -705,7 +705,7 @@ function Tugas({ s, onBack }: { s: State; onBack: () => void }) {
       <section className="card flex flex-col gap-2.5 px-4 py-3.5">
         <p className="font-display text-xl font-extrabold leading-tight">Presentasi refleksi</p>
         <Dim>Pilih bab, lalu jelaskan dengan katamu sendiri: apa ilmunya, dan apa yang berubah di hidupmu. Saka memberi umpan balik seperti dosen.</Dim>
-        <label className="font-display text-sm font-extrabold" htmlFor="bab-refleksi">Bab yang dipresentasikan</label>
+        <label className="font-display text-sm font-extrabold" htmlFor="bab-refleksi">Mata kuliah yang dipresentasikan</label>
         <select id="bab-refleksi" value={bab} onChange={(e) => setBab(Number(e.target.value))}
           className="card w-full px-3.5 py-2.5 font-bold outline-none">
           {CHAPTERS.map((c, ci) => <option key={c.id} value={ci}>Bab {ci + 1} · {c.title}</option>)}
@@ -794,7 +794,7 @@ function Ujian({ s, onBack }: { s: State; onBack: () => void }) {
         <Back title={`${run.jenis} · ${c.title}`} onBack={() => setRun(null)} />
         {run.phase === "belajar" && (
           <>
-            <SakaSay>Remedial bukan hukuman. Baca ulang inti bab ini pelan-pelan, baru uji lagi. Mengulang dengan jeda justru cara ingatan menguat.</SakaSay>
+            <SakaSay>Remedial bukan hukuman. Baca ulang inti mata kuliah ini pelan-pelan, baru uji lagi. Mengulang dengan jeda justru cara ingatan menguat.</SakaSay>
             {c.lessons.map((l) => (
               <div key={l.t} className="card px-4 py-3">
                 <div className="flex items-center gap-2"><p className="min-w-0 flex-1 font-display font-extrabold leading-tight">{l.t}</p><Label t={l.kind} /></div>
@@ -916,7 +916,7 @@ function Transkrip({ s, onBack }: { s: State; onBack: () => void }) {
           <div className="min-w-0 flex-1">
             <p className="font-display font-extrabold leading-tight">{r.c.title}</p>
             <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>
-              {r.c.semester} · 3 SKS · {r.doneN}/{r.c.lessons.length} pelajaran{r.exam ? ` · ujian ${r.exam.bestScore}/${r.exam.total}` : " · belum ujian"}
+              {r.c.semester} · 3 SKS · {r.doneN}/{r.c.lessons.length} pertemuan{r.exam ? ` · ujian ${r.exam.bestScore}/${r.exam.total}` : " · belum ujian"}
             </p>
           </div>
           {(r.pct ?? 0) >= 0.7 && (

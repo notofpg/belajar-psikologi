@@ -1,4 +1,4 @@
-// Video Kuliah: video tutorial animasi di dalam aplikasi untuk tiap bab.
+// Video Kuliah: video tutorial animasi di dalam aplikasi untuk tiap mata kuliah.
 // Jujur: ini BUKAN rekaman manusia dan bukan file video berat — Saka
 // menjelaskan langkah demi langkah dengan papan/diagram yang beranimasi,
 // contoh hidup nyata, jeda latihan, subtitle besar, dan narasi suara
@@ -31,11 +31,11 @@ export function naskahVideo(c: Chapter, ci: number): Adegan[] {
   const d = DIAGRAM[c.id];
   const tujuan = TUJUAN[c.id] ?? [];
   const a: Adegan[] = [
-    { jenis: "pembuka", penanda: "Pembuka", judul: `Bab ${ci + 1} · ${c.title}`, siapa: "saka",
+    { jenis: "pembuka", penanda: "Pembuka", judul: `Mata kuliah ${ci + 1} · ${c.title}`, siapa: "saka",
       teks: `Halo, aku Saka. Ini kuliah ${c.title}. ${ALUR_BAB[c.id] ?? c.desc} Duduk yang nyaman, kita jalan pelan-pelan.`,
       papan: tujuan.length ? ["Setelah video ini kamu bisa:", ...tujuan] : [c.desc] },
   ];
-  if (d) a.push({ jenis: "papan", penanda: "Peta bab ini", judul: d.judul, siapa: "saka",
+  if (d) a.push({ jenis: "papan", penanda: "Peta mata kuliah ini", judul: d.judul, siapa: "saka",
     teks: `Lihat papan ini dulu. ${d.simpul.join(", lalu ")}. ${d.keterangan}`, papan: d.simpul });
   c.lessons.forEach((l, li) => {
     const penanda = `${li + 1}. ${l.t}`;
@@ -51,7 +51,7 @@ export function naskahVideo(c: Chapter, ci: number): Adegan[] {
       teks: `Kita jeda sebentar. Latihan nyatanya: ${l.praktik} Video berhenti di sini. Lakukan atau catat dulu, baru tekan lanjut.`,
       papan: ["Jeda latihan", l.praktik] });
   });
-  a.push({ jenis: "ringkasan", penanda: "Ringkasan", judul: "Ringkasan bab ini", siapa: "saka",
+  a.push({ jenis: "ringkasan", penanda: "Ringkasan", judul: "Ringkasan mata kuliah ini", siapa: "saka",
     teks: `Ringkasan ${c.title}: ${c.lessons.map((l) => l.t).join("; ")}. ${d ? d.keterangan : ""}`,
     papan: c.lessons.map((l, li) => `${li + 1}. ${l.t}`) });
   a.push({ jenis: "penutup", penanda: "Ringkasan", judul: "Selesai — sekarang latihan", siapa: "saka",
@@ -73,10 +73,10 @@ function suaraIndonesia(): SpeechSynthesisVoice | null {
   } catch { return null; }
 }
 
-export function VideoKuliah({ s, onBack, onLatihan }: {
-  s: State; onBack: () => void; onLatihan: (ci: number) => void;
+export function VideoKuliah({ s, onBack, onLatihan, awalCi }: {
+  s: State; onBack: () => void; onLatihan: (ci: number) => void; awalCi?: number;
 }) {
-  const [ci, setCi] = useState<number | null>(null);
+  const [ci, setCi] = useState<number | null>(awalCi ?? null);
   if (ci !== null) {
     const c = CHAPTERS[ci];
     if (c) return <Pemutar key={c.id} c={c} ci={ci} onBack={() => setCi(null)} onLatihan={() => onLatihan(ci)} />;
@@ -292,7 +292,7 @@ function Pemutar({ c, ci, onBack, onLatihan }: { c: Chapter; ci: number; onBack:
       {selesai ? (
         <section className="card flex flex-col items-center gap-2 px-4 py-4 text-center">
           <img src={sakaTenang} alt="Saka tenang" className="celebrate h-24 w-24 object-contain" />
-          <p className="font-display text-xl font-extrabold">Video bab ini selesai ✓</p>
+          <p className="font-display text-xl font-extrabold">Video mata kuliah ini selesai ✓</p>
           <p className="text-sm font-semibold" style={{ color: "var(--dim)" }}>Tercatat di progresmu. Sekarang buktikan ilmunya — bukan cuma pilihan ganda.</p>
           <button className="btn btn-main w-full py-3.5 text-lg" onClick={onLatihan}>KE LATIHAN VARIASI BAB INI</button>
           <button className="btn btn-soft w-full py-3" onClick={() => { ke(0); setMain(true); }}>Tonton ulang</button>
