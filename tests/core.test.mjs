@@ -350,7 +350,10 @@ test("materi dibacakan suara AI alami dengan key pengguna; soal dan pilihan TIDA
   assert.doesNotMatch(ujian, /Dengarkan/, "ujian tanpa suara");
   // Selesai tidak keluar: lanjut langsung beralur.
   assert.match(app, /LANJUT LANGSUNG/);
-  assert.match(app, /onLanjut=\{\(\) => \{\s*\/\/ Beralur tanpa keluar/);
+  assert.match(app, /onLanjut=\{\(\) => buka\(langkahSesudahPertemuan/, "lanjut persis sesudah pelajaran ini, bukan ke yang paling awal");
+  assert.doesNotMatch(app, /langkahDari/, "jalan lama yang mengembalikan user ke awal sudah dibuang");
+  assert.match(app, /belajar-psikologi-posisi-v1/, "posisi terakhir diingat");
+  assert.match(app, /TETAP terpasang di belakang/, "daftar pelajaran tidak ditutup saat pelajaran dibuka");
   assert.doesNotMatch(app, /onClick=\{onClose\}>LANJUT KE LANGKAH BERIKUTNYA/, "tombol lanjut tidak boleh menutup");
 });
 
@@ -465,4 +468,25 @@ test("aplikasi: tanpa key ke AI bawaan, belum aktif ke mode lokal, key pengguna 
   assert.ok(panggilan.every((c) => c.url.includes("generativelanguage.googleapis.com")),
     "key pengguna didahulukan dan langsung ke providernya, server aplikasi tidak disentuh");
   store.delete("belajar-psikologi-ai-keys-v1");
+});
+
+test("404 berderet tidak mematikan Saka: model ke-11 yang jalan tetap ditemukan (keluhan 2026-12-21)", async () => {
+  const models = Array.from({ length: 10 }, (_, i) => ({ name: `models/gemini-3.${9 - i}-flash-lite`, supportedGenerationMethods: ["generateContent"] }));
+  models.push({ name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] });
+  pasangFetch((url) => {
+    if (url.includes("/models?")) return jsonRes(200, { models });
+    if (url.includes("2.5-flash")) return gOk("OK");
+    return gErr(404, "NOT_FOUND", "model not found for API version");
+  });
+  const r = await testGeminiKey("AQ." + "UjiPalsu".repeat(6));
+  assert.equal(r.ok, true, `batas lama 8 model menampilkan 404 ini ke user: ${r.title}`);
+  assert.equal(r.model, "gemini-2.5-flash");
+  // Nama stabil didahulukan dari preview/snapshot yang sering 404.
+  const urut = rankModels([
+    { name: "models/gemini-3.5-flash-lite-preview", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] },
+    { name: "tunedModels/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] },
+  ]);
+  assert.equal(urut[0], "gemini-3.5-flash-lite");
+  assert.ok(!urut.some((m) => m.includes("/")), "id bergaris miring selalu 404, disingkirkan");
 });

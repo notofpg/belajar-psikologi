@@ -138,21 +138,31 @@ function langkahBerikutnya(s: State): Langkah {
   }
   return { jenis: "tamat" };
 }
-/** Langkah belum selesai berikutnya mulai mata kuliah ci, dengan satu
- *  pertemuan yang baru saja selesai dianggap tuntas (data mungkin belum
- *  segar). Yang sudah selesai benar-benar dilewati, bukan diulang. */
-function langkahDari(s: State, ciMulai: number, baruSelesai?: string): Langkah {
-  const done = new Set(s.completions.map((c) => c.lessonId));
-  if (baruSelesai) done.add(baruSelesai);
-  const video = new Set(s.records.filter((r) => r.kind === "video").map((r) => r.refId));
-  for (let ci = ciMulai; ci < CHAPTERS.length; ci++) {
-    const c = CHAPTERS[ci]; if (!c) continue;
-    for (let li = 0; li < c.lessons.length; li++)
-      if (!done.has(lessonId(ci, li))) return { jenis: "pertemuan", ci, li };
-    if (!video.has(c.id)) return { jenis: "video", ci };
-    if (!s.exams.some((e) => e.chapterId === c.id)) return { jenis: "ujian", ci };
-  }
-  return { jenis: "tamat" };
+/** Langkah PERSIS sesudah pertemuan ini, berurutan: pertemuan berikutnya
+ *  di mata kuliah yang sama, atau videonya. Sengaja BUKAN "yang belum
+ *  selesai paling awal" — keluhan user 2026-12-21: habis membuka pelajaran
+ *  ia dikembalikan lagi ke awal dan harus membuka pelajaran-pelajaran lagi.
+ *  Membuka pertemuan 3 lalu selesai harus lanjut ke pertemuan 4, titik. */
+function langkahSesudahPertemuan(ci: number, li: number): Langkah {
+  return li + 1 < (CHAPTERS[ci]?.lessons.length ?? 0)
+    ? { jenis: "pertemuan", ci, li: li + 1 } : { jenis: "video", ci };
+}
+function langkahSesudahUjian(ci: number): Langkah {
+  return ci + 1 < CHAPTERS.length ? { jenis: "pertemuan", ci: ci + 1, li: 0 } : { jenis: "tamat" };
+}
+// Posisi terakhir disimpan di perangkat: tombol utama Beranda melanjutkan
+// tempat kamu benar-benar berhenti, bukan menghitung ulang dari pelajaran
+// pertama. Progres selesai tetap di server/localStorage seperti semula.
+const POSISI_KEY = "belajar-psikologi-posisi-v1";
+function bacaPosisi(): Langkah | null {
+  try {
+    const l = JSON.parse(localStorage.getItem(POSISI_KEY) ?? "null") as Langkah | null;
+    if (!l || typeof l !== "object") return null;
+    if (l.jenis === "tamat") return l;
+    if (!CHAPTERS[l.ci]) return null;
+    if (l.jenis === "pertemuan" && !CHAPTERS[l.ci]?.lessons[l.li]) return null;
+    return ["pertemuan", "video", "ujian"].includes(l.jenis) ? l : null;
+  } catch { return null; }
 }
 
 const PATHS: Record<string, string> = {
@@ -324,7 +334,7 @@ function JournalForm({ prompt, onSave, saving }: { prompt: string; onSave: (e: s
 // penjelasan kuliah -> pendalaman diktat -> studi kasus -> diskusi ->
 // satu cek paham -> selesai. Napas, jurnal, dan praktek adalah pilihan
 // di layar terakhir; tidak ada yang menghalangi materi.
-function LessonRunner({ ci, li, character, onClose, onLanjut }: { ci: number; li: number; character: string; onClose: () => void; onLanjut: () => void }) {
+function LessonRunner({ ci, li, character, onClose, onLanjut, onTuntas, istirahatLabel }: { ci: number; li: number; character: string; onClose: () => void; onLanjut: () => void; onTuntas: () => void; istirahatLabel: string }) {
   const chapter = CHAPTERS[ci] as Chapter;
   const lesson = chapter.lessons[li] as Lesson;
   const id = lessonId(ci, li);
@@ -409,7 +419,7 @@ function LessonRunner({ ci, li, character, onClose, onLanjut }: { ci: number; li
           {jawabanSaka && <Say src={sakaTenang} name="Saka" size={64}>{jawabanSaka}</Say>}
         </div>) },
       { langkah: "Cek paham · satu soal saja", canNext: cek !== null, nextLabel: "SELESAIKAN PERTEMUAN",
-        onNext: () => { if (!result) finish.mutate(); },
+        onNext: () => { onTuntas(); if (!result) finish.mutate(); },
         node: (
           <div className="flex flex-col gap-2">
             <p className="text-[13px] font-bold" style={{ color: "var(--dim)" }}>Bukan kuis beruntun. Satu soal untuk memastikan kuliahnya nempel, langsung dibahas.</p>
@@ -448,13 +458,13 @@ function LessonRunner({ ci, li, character, onClose, onLanjut }: { ci: number; li
               Tombol utama membuka langkah berikutnya beralur saat itu juga. */}
           <button className="btn btn-main w-full py-3 text-lg" onClick={() => { pop("tap"); onLanjut(); }}>LANJUT LANGSUNG ›</button>
           <p className="-mt-1 text-center text-xs font-bold" style={{ color: "var(--dim)" }}>Langsung ke: {berikutnya}</p>
-          <button className="btn btn-soft w-full py-2.5 text-sm" onClick={onClose}>Istirahat dulu</button>
+          <button className="btn btn-soft w-full py-2.5 text-sm" onClick={onClose}>{istirahatLabel}</button>
         </div>) },
     ]} />
   );
 }
 
-function ExamRunner({ ci, onClose, onLanjut }: { ci: number; onClose: () => void; onLanjut: (() => void) | null }) {
+function ExamRunner({ ci, onClose, onLanjut, onTuntas }: { ci: number; onClose: () => void; onLanjut: (() => void) | null; onTuntas: () => void }) {
   const chapter = CHAPTERS[ci] as Chapter;
   const qc = useQueryClient();
   const questions = useMemo(() => shuffle(chapter.lessons.map((l) => l.kuis[0])), [chapter]); // satu soal per pertemuan; cek paham pertemuan memakai soal satunya
@@ -479,7 +489,7 @@ function ExamRunner({ ci, onClose, onLanjut }: { ci: number; onClose: () => void
       ...questions.map((quiz, qi) => ({
         canNext: answers[qi] !== null,
         nextLabel: qi === questions.length - 1 ? "LIHAT HASIL" : "LANJUT",
-        onNext: qi === questions.length - 1 ? () => { if (!result) record.mutate(); } : undefined,
+        onNext: qi === questions.length - 1 ? () => { onTuntas(); if (!result) record.mutate(); } : undefined,
         node: <QuizStep key={quiz.q} quiz={quiz} onAnswer={(ok) => setAnswers((a) => a.map((v, i) => (i === qi ? ok : v)))} />,
       })),
       { canNext: true, hideNext: true, node: (
@@ -640,6 +650,21 @@ export function App() {
   const [targetOpen, setTargetOpen] = useState(false);
   const [videoCi, setVideoCi] = useState<number | null>(null);
   const [kursus, setKursus] = useState<number | null>(null);
+  const [posisi, setPosisi] = useState<Langkah | null>(bacaPosisi);
+  const simpanPosisi = (l: Langkah) => {
+    setPosisi(l);
+    try { localStorage.setItem(POSISI_KEY, JSON.stringify(l)); } catch { /* penyimpanan penuh */ }
+  };
+  // Satu jalan membuka langkah apa pun: posisi disimpan, layar lama diganti
+  // di tempat (tidak pernah mampir Beranda/awal), dan halaman mata kuliah
+  // yang sedang terbuka tetap tinggal di belakang sebagai tempat kembali.
+  const buka = (l: Langkah) => {
+    simpanPosisi(l);
+    setOpen(l.jenis === "pertemuan" ? { ci: l.ci, li: l.li } : null);
+    setVideoCi(l.jenis === "video" ? l.ci : null);
+    setExam(l.jenis === "ujian" ? l.ci : null);
+    if (l.jenis !== "tamat") setKursus((k) => (k === null ? k : l.ci));
+  };
   const waktu = useStudyTime(q.data);
   useSyncExternalStore(onMusicChange, () => `${musicOn}-${soundOn}`);
 
@@ -665,7 +690,7 @@ export function App() {
   const theme = THEMES.find((t) => t.id === s.profile.theme) ?? THEMES[0];
   const kamu = s.profile.character === "cewek" ? kamuCewek : kamuCowok;
   const line = SAKA_LINES[new Date().getDate() % SAKA_LINES.length];
-  const langkah = langkahBerikutnya(s);
+  const langkah = posisi ?? langkahBerikutnya(s);
   const ciSekarang = langkah.jenis === "tamat" ? CHAPTERS.length - 1 : langkah.ci;
 
   return (
@@ -731,7 +756,7 @@ export function App() {
                       : "Penutup mata kuliah ini. Sesudahnya mata kuliah berikutnya terbuka di tombol yang sama."}
                 </p>
                 <button className="btn btn-main mt-2 w-full py-3 text-lg [@media(max-height:740px)]:mt-1.5 [@media(max-height:740px)]:py-2 [@media(max-height:540px)]:py-1.5"
-                  onClick={() => { pop(); if (langkah.jenis === "pertemuan") setOpen({ ci: langkah.ci, li: langkah.li }); else if (langkah.jenis === "video") setVideoCi(langkah.ci); else setExam(langkah.ci); }}>
+                  onClick={() => { pop(); buka(langkah); }}>
                   {s.completions.length || langkah.jenis !== "pertemuan" ? "LANJUT LANGKAH INI" : "MULAI KULIAH"}
                 </button>
               </section>
@@ -774,7 +799,7 @@ export function App() {
         )}
 
         {tab === "peta" && <Kurikulum s={s} done={done} ciSekarang={ciSekarang} onKursus={setKursus} />}
-        {tab === "kuliah" && <KuliahTab s={s} onLesson={(ci, li) => setOpen({ ci, li })} onBreathing={() => setBreathing(true)} onJournal={() => setTab("jurnal")} />}
+        {tab === "kuliah" && <KuliahTab s={s} onLesson={(ci, li) => buka({ jenis: "pertemuan", ci, li })} onBreathing={() => setBreathing(true)} onJournal={() => setTab("jurnal")} />}
         {tab === "jurnal" && <JournalTab s={s} />}
         {tab === "profil" && <ProfileTab s={s} kamu={kamu} streak={streak} />}
       </main>
@@ -825,16 +850,20 @@ export function App() {
           <button className="btn btn-main mt-2 px-8 py-3" onClick={() => setBreathing(false)}>SELESAI</button>
         </div>
       )}
+      {/* Halaman mata kuliah TETAP terpasang di belakang pelajaran/video/
+          ujian yang dibuka darinya: menutup pelajaran kembali ke daftar
+          pelajaran yang sama, di posisi scroll yang sama — bukan ke awal. */}
+      {kursus !== null && (
+        <MataKuliah s={s} ci={kursus} done={done} onClose={() => setKursus(null)}
+          onLesson={(ci, li) => buka({ jenis: "pertemuan", ci, li })}
+          onVideo={(ci) => buka({ jenis: "video", ci })}
+          onExam={(ci) => buka({ jenis: "ujian", ci })}
+          onYoutube={(bab) => setYtBab(bab)} />
+      )}
       {open && <LessonRunner key={`${open.ci}-${open.li}`} ci={open.ci} li={open.li} character={s.profile.character} onClose={() => setOpen(null)}
-        onLanjut={() => {
-          // Beralur tanpa keluar: langkah belum selesai berikutnya
-          // (pertemuan -> video -> ujian -> mata kuliah berikutnya).
-          const l = langkahDari(s, open.ci, lessonId(open.ci, open.li));
-          setOpen(null);
-          if (l.jenis === "pertemuan") setOpen({ ci: l.ci, li: l.li });
-          else if (l.jenis === "video") setVideoCi(l.ci);
-          else if (l.jenis === "ujian") setExam(l.ci);
-        }} />}
+        istirahatLabel={kursus !== null ? "Kembali ke daftar pelajaran" : "Istirahat dulu"}
+        onTuntas={() => simpanPosisi(langkahSesudahPertemuan(open.ci, open.li))}
+        onLanjut={() => buka(langkahSesudahPertemuan(open.ci, open.li))} />}
       {ytBab && (
         <div className="fixed inset-0 z-40 overflow-y-auto" style={{ background: "var(--bg)" }} role="dialog" aria-label="Video YouTube mata kuliah ini">
           <div className="pt-safe pb-safe mx-auto w-full max-w-xl px-4 md:max-w-3xl"><VideoYoutube babAwal={ytBab} onBack={() => setYtBab(null)} /></div>
@@ -843,25 +872,13 @@ export function App() {
       {videoCi !== null && (
         <div className="fixed inset-0 z-40 overflow-y-auto" style={{ background: "var(--bg)" }} role="dialog" aria-label="Video kuliah">
           <div className="pt-safe pb-safe mx-auto w-full max-w-xl px-4 md:max-w-3xl">
-            <VideoKuliah s={s} awalCi={videoCi} onBack={() => setVideoCi(null)} onLatihan={() => { setVideoCi(null); setTab("kuliah"); }} onUjian={(ci) => { setVideoCi(null); setExam(ci); }} />
+            <VideoKuliah s={s} awalCi={videoCi} onBack={() => setVideoCi(null)} onLatihan={() => { setVideoCi(null); setKursus(null); setTab("kuliah"); }} onUjian={(ci) => buka({ jenis: "ujian", ci })} />
           </div>
         </div>
       )}
-      {kursus !== null && (
-        <MataKuliah s={s} ci={kursus} done={done} onClose={() => setKursus(null)}
-          onLesson={(ci, li) => { setKursus(null); setOpen({ ci, li }); }}
-          onVideo={(ci) => { setKursus(null); setVideoCi(ci); }}
-          onExam={(ci) => { setKursus(null); setExam(ci); }}
-          onYoutube={(bab) => { setKursus(null); setYtBab(bab); }} />
-      )}
       {exam !== null && <ExamRunner key={exam} ci={exam} onClose={() => setExam(null)}
-        onLanjut={exam + 1 < CHAPTERS.length ? () => {
-          const l = langkahDari(s, exam + 1);
-          setExam(null);
-          if (l.jenis === "pertemuan") setOpen({ ci: l.ci, li: l.li });
-          else if (l.jenis === "video") setVideoCi(l.ci);
-          else if (l.jenis === "ujian") setExam(l.ci);
-        } : null} />}
+        onTuntas={() => simpanPosisi(langkahSesudahUjian(exam))}
+        onLanjut={exam + 1 < CHAPTERS.length ? () => buka(langkahSesudahUjian(exam)) : null} />}
       {targetOpen && (
         <TargetModal s={s} seconds={waktu.secondsToday} streak={streak} todayMet={todayMet} met={met}
           onClose={() => setTargetOpen(false)} onChanged={() => waktu.flush()} />

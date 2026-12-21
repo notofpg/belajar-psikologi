@@ -69,7 +69,7 @@ const kataKrisis = (t) =>
 export function rankModels(models) {
   const usable = (models ?? [])
     .map((m) => ({ id: String(m?.name ?? "").replace(/^models\//, ""), methods: m?.supportedGenerationMethods ?? [] }))
-    .filter((m) => m.id && m.methods.includes("generateContent"))
+    .filter((m) => m.id && !m.id.includes("/") && (!m.methods.length || m.methods.includes("generateContent")))
     .filter((m) => !/embedding|aqa|imagen|veo|tts|audio|image|live|robotics|computer-use|deep-research|lyria|nano-banana|genie|whisper|guard/i.test(m.id));
   const rank = (id) => {
     const s = id.toLowerCase();
@@ -78,10 +78,11 @@ export function rankModels(models) {
     else if (/hydrogen/.test(s)) score += 65;
     else if (/flash/.test(s)) score += 55;
     else if (/lite|mini|small/.test(s)) score += 40;
-    if (/latest/.test(s)) score += 6;
+    if (/latest/.test(s)) score += 14;
+    if (/(flash-lite|flash|hydrogen)$/.test(s)) score += 16; // nama stabil, bukan snapshot
     if (/\bpro\b|-pro|carbon|neon|argon|omni|ultra/.test(s)) score -= 45; // sering berbayar, kuota gratis 0
-    if (/preview|exp|beta|alpha/.test(s)) score -= 30;
-    if (/-\d{3}$|-\d{2}-\d{4}|-\d{4}-\d{2}/.test(s)) score -= 12;
+    if (/preview|exp|beta|alpha/.test(s)) score -= 50; // sering terdaftar tapi 404 saat dipakai
+    if (/-\d{3}$|-\d{2}-\d{4}|-\d{4}-\d{2}/.test(s)) score -= 28;
     if (/^gemma/.test(s)) score -= 20;
     const ver = s.match(/(\d+(?:\.\d+)?)/);
     if (ver?.[1]) score += Math.min(12, parseFloat(ver[1]) * 2);
@@ -218,7 +219,10 @@ async function tanyaGoogle(keys, prompt, mulai) {
   const sudahDicoba = new Map(); // indeks key -> Set model
   let terakhir = "google";
   let adaModel = false;
-  for (let putaran = 0; putaran < 2; putaran++) {
+  // 6 putaran, bukan 2: tiap putaran satu model per key, dan model teratas
+  // daftar Google bisa 404/429 semua. Tenggat waktu di bawah yang menjaga
+  // jawabannya tetap cepat, bukan angka putaran kecil.
+  for (let putaran = 0; putaran < 6; putaran++) {
     for (const i of urutanKey) {
       const k = keadaan(i);
       if (k.matiSampai > Date.now()) { terakhir = "key_ditolak"; continue; }

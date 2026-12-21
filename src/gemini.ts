@@ -73,7 +73,7 @@ export interface GeminiModel {
 export function rankModels(models: GeminiModel[]): string[] {
   const usable = models
     .map((m) => ({ id: m.name.replace(/^models\//, ""), methods: m.supportedGenerationMethods ?? [] }))
-    .filter((m) => m.methods.includes("generateContent"))
+    .filter((m) => !m.id.includes("/") && (!m.methods.length || m.methods.includes("generateContent")))
     .filter((m) => !/embedding|aqa|imagen|veo|tts|audio|image|live|robotics|computer-use|deep-research|lyria|nano-banana|genie|whisper|guard/i.test(m.id));
   if (!usable.length) return [];
   const rank = (id: string) => {
@@ -83,10 +83,11 @@ export function rankModels(models: GeminiModel[]): string[] {
     else if (/hydrogen/.test(s)) score += 65;
     else if (/flash/.test(s)) score += 55;
     else if (/lite|mini|small/.test(s)) score += 40;
-    if (/latest/.test(s)) score += 6;
+    if (/latest/.test(s)) score += 14;
+    if (/(flash-lite|flash|hydrogen)$/.test(s)) score += 16; // nama stabil, bukan snapshot
     if (/\bpro\b|-pro|carbon|neon|argon|omni|ultra/.test(s)) score -= 45; // sering berbayar, kuota gratis 0
-    if (/preview|exp|beta|alpha/.test(s)) score -= 30;
-    if (/-\d{3}$|-\d{2}-\d{4}|-\d{4}-\d{2}/.test(s)) score -= 12; // snapshot bertanggal
+    if (/preview|exp|beta|alpha/.test(s)) score -= 50; // sering terdaftar tapi 404 saat dipakai
+    if (/-\d{3}$|-\d{2}-\d{4}|-\d{4}-\d{2}/.test(s)) score -= 28; // snapshot bertanggal
     if (/^gemma/.test(s)) score -= 20;
     const ver = s.match(/(\d+(?:\.\d+)?)/);
     if (ver?.[1]) score += Math.min(12, parseFloat(ver[1]) * 2);
@@ -326,7 +327,15 @@ export async function testGeminiKey(key: string): Promise<TestResult> {
   }
   const dilewati: string[] = [];
   let last: TestResult | null = null;
-  for (const model of models.slice(0, 8)) {
+  // Keluhan user 2026-12-21: diskusi Saka menampilkan 404 padahal key AI
+  // Studio sudah dipasang. Daftar Google memuat banyak model yang terdaftar
+  // tapi 404/429 saat dipakai, dan batas lama (8 di tes, 6 di chat) bisa
+  // habis sebelum sampai ke model yang benar-benar jalan — lalu 404 terakhir
+  // ditampilkan seolah key-nya yang salah. 404 itu cepat, jadi sekarang
+  // dicoba jauh lebih banyak model, dibatasi waktu, bukan dibatasi angka kecil.
+  const tenggat = Date.now() + 45_000;
+  for (const model of models.slice(0, 20)) {
+    if (last && Date.now() > tenggat) break;
     try {
       const r = await generateOnce(key, model, "Balas persis satu kata: OK", 256);
       if ("text" in r) {
@@ -401,7 +410,11 @@ export async function generateWithFallback(
 ): Promise<{ text: string; model: string }> {
   const order = [...new Set([preferredModel, ...knownModels].filter(Boolean) as string[])];
   let lastError: unknown = new Error("Tidak ada model untuk key ini.");
-  for (const model of order.slice(0, 6)) {
+  const tenggat = Date.now() + 40_000;
+  let pertama = true;
+  for (const model of order.slice(0, 14)) {
+    if (!pertama && Date.now() > tenggat) break;
+    pertama = false;
     try {
       const text = await generateWithGemini(key, model, prompt);
       return { text, model };
