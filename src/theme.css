@@ -82,3 +82,15 @@ body { font-family: var(--font-body); background: var(--bg); color: var(--text);
 @keyframes panahJalan { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
 .panah-jalan { animation: panahJalan 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .video-muncul, .saka-bicara, .panah-jalan { animation: none } }
+@media (prefers-reduced-motion: reduce) { .video-muncul, .saka-bicara, .panah-jalan { animation: none } }
+
+/* Laptop/tablet: bukan kolom HP kecil di tengah layar. Rangka melebar di
+   App (md:max-w-3xl, Beranda dua kolom, Kuliah tiga kolom) dan huruf
+   dasar naik sedikit supaya sebanding dengan layarnya. HP tidak berubah. */
+@media (min-width: 768px) {
+  :root {
+    --text-xs: 13px; --text-xs--line-height: 18px;
+    --text-sm: 15px; --text-sm--line-height: 22px;
+    --text-base: 17px; --text-base--line-height: 26px;
+  }
+}

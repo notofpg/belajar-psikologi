@@ -188,3 +188,18 @@ test("target harian 30 menit menyalakan streak: bonus sekali, target bisa diubah
   assert.equal((await api.getState({})).profile.coins, 30);
   await api.resetAll({});
 });
+
+test("pemutar YouTube tidak diblokir CSP sendiri (bug 2026-12-21: video tidak bisa dibuka semua)", () => {
+  const v = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  const kepala = Object.fromEntries(v.headers[0].headers.map((h) => [h.key, h.value]));
+  const csp = kepala["Content-Security-Policy"];
+  // Tanpa frame-src, default-src 'self' memblokir iframe pemutar sebelum dimuat.
+  assert.match(csp, /frame-src https:\/\/www\.youtube\.com/, "CSP harus mengizinkan pemutar YouTube");
+  assert.equal(kepala["Referrer-Policy"], "strict-origin-when-cross-origin", "no-referrer membuat pemutar error 153");
+  assert.match(kepala["Permissions-Policy"], /autoplay=\(self "https:\/\/www\.youtube\.com"\)/);
+  assert.match(kepala["Permissions-Policy"], /fullscreen=\(self "https:\/\/www\.youtube\.com"\)/);
+  const layar = readFileSync(new URL("../src/VideoYoutube.tsx", import.meta.url), "utf8");
+  assert.match(layar, /youtube\.com\/embed\/\$\{v\.id\}\?autoplay=1&playsinline=1/, "diputar di tempat, tidak dilempar ke aplikasi lain");
+  assert.match(layar, /enablejsapi=1/, "hidupnya pemutar dibuktikan, bukan diklaim");
+  assert.doesNotMatch(layar, /loading="lazy"/, "pemutar yang diketuk harus langsung dimuat");
+});

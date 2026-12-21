@@ -148,18 +148,19 @@ export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
     { id: "perpustakaan", ikon: "📚", judul: "Perpustakaan", isi: "Istilah, tokoh, etika, jalur bantuan", warna: "#147a5e" },
   ];
   return (
-    <div className="flex flex-col gap-3 py-2">
-      <SakaSay>
-        Selamat datang di kampus kecil kita{s.profile.name ? `, ${s.profile.name}` : ""}. Kuliah sungguhan itu bukan cuma dengar materi: ada <b>video kuliah, latihan variasi, praktikum, kasus, tugas, diskusi, dan ujian</b>. Semua terbuka, tidak ada yang dikunci.
-      </SakaSay>
-      <div className="grid grid-cols-2 gap-2.5">
+    <div className="flex flex-col gap-2.5 py-2">
+      <div>
+        <h2 className="font-display text-xl font-extrabold leading-tight">Ruang Kuliah{s.profile.name ? ` ${s.profile.name}` : ""}</h2>
+        <p className="text-[13px] font-bold" style={{ color: "var(--dim)" }}>Bukan cuma materi: video, latihan, praktikum, kasus, tugas, ujian. Semua terbuka, tidak ada yang dikunci. Pelajaran hariannya tetap di Beranda.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
         {menu.map((m) => (
           <button key={m.id} onClick={() => { pop(); setView(m.id); }}
-            className="btn flex flex-col items-start gap-1 px-3.5 py-3 text-left"
+            className="btn flex flex-col items-start gap-0.5 px-3 py-2 text-left md:py-3"
             style={{ background: "var(--surface)", border: `2px solid ${m.warna}`, boxShadow: `0 3px 0 ${m.warna}` }}>
-            <span aria-hidden className="text-2xl">{m.ikon}</span>
-            <span className="font-display text-[15px] font-extrabold leading-tight">{m.judul}</span>
-            <span className="text-xs font-bold leading-snug" style={{ color: "var(--dim)" }}>{m.isi}</span>
+            <span className="flex items-center gap-1.5"><span aria-hidden className="text-lg">{m.ikon}</span>
+            <span className="font-display text-[14px] font-extrabold leading-tight md:text-base">{m.judul}</span></span>
+            <span className="line-clamp-1 text-xs font-bold leading-snug md:line-clamp-2" style={{ color: "var(--dim)" }}>{m.isi}</span>
           </button>
         ))}
       </div>

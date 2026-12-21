@@ -167,9 +167,9 @@ export function Breathing({ onDone }: { onDone?: () => void }) {
   }, [phase >= 0]); // eslint-disable-line
   const big = phase === 0 || phase === 1;
   return (
-    <div className="flex flex-col items-center gap-3 py-2">
+    <div className="flex flex-col items-center gap-2 py-1">
       <div aria-hidden className="flex items-center justify-center rounded-full text-center font-display font-extrabold text-white"
-        style={{ width: 132, height: 132, background: "radial-gradient(circle at 38% 32%,#c4aef7,#9069e0 65%,#6d4bc4)",
+        style={{ width: 104, height: 104, background: "radial-gradient(circle at 38% 32%,#c4aef7,#9069e0 65%,#6d4bc4)",
           transform: phase < 0 ? "scale(.82)" : big ? "scale(1.12)" : "scale(.78)",
           transition: "transform 3.9s ease-in-out" }}>
         <span className="px-3 text-sm">{phase < 0 ? "Napas 1 menit" : labels[phase]}</span>
@@ -187,13 +187,13 @@ function QuizStep({ quiz, onAnswer }: { quiz: Quiz; onAnswer: (ok: boolean) => v
   const [picked, setPicked] = useState<number | null>(null);
   return (
     <div className="flex flex-col gap-3">
-      <Say src={saka} name="Saka">{quiz.q}</Say>
+      <Say src={saka} name="Saka" size={64}>{quiz.q}</Say>
       <div className="mt-1 flex flex-col gap-2.5">
         {options.map((o, i) => {
           const state = picked === null ? "" : o.ok ? "good" : i === picked ? "bad" : "dim";
           return (
             <button key={o.text} disabled={picked !== null}
-              className="btn px-4 py-3 text-left text-[15px] font-bold"
+              className="btn px-4 py-2.5 text-left text-[15px] font-bold"
               style={state === "good" ? { background: "var(--good-bg)", color: "var(--good-text)", border: "2px solid var(--green)", boxShadow: "0 3px 0 var(--green-dark)" }
                 : state === "bad" ? { background: "var(--bad-bg)", color: "var(--bad-text)", border: "2px solid var(--red)", boxShadow: "0 3px 0 var(--red)" }
                 : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)", opacity: state === "dim" ? 0.55 : 1 }}
@@ -215,7 +215,7 @@ function QuizStep({ quiz, onAnswer }: { quiz: Quiz; onAnswer: (ok: boolean) => v
 
 export function Runner({ title, color, steps, onClose }: {
   title: string; color: string; onClose: () => void;
-  steps: { node: React.ReactNode; canNext: boolean; nextLabel?: string; onNext?: () => void; hideNext?: boolean }[];
+  steps: { node: React.ReactNode; canNext: boolean; nextLabel?: string; onNext?: () => void; hideNext?: boolean; langkah?: string }[];
 }) {
   const [i, setI] = useState(0);
   const step = steps[Math.min(i, steps.length - 1)];
@@ -223,22 +223,25 @@ export function Runner({ title, color, steps, onClose }: {
   useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); }, [i]);
   return (
     <div className="fixed inset-0 z-40 flex flex-col" style={{ background: "var(--bg)" }}>
-      <div className="pt-safe mx-auto flex w-full max-w-xl items-center gap-3 px-4 pb-2 pt-3">
+      <div className="pt-safe"><div className="mx-auto flex w-full max-w-xl items-center gap-3 px-4 pb-1.5 pt-2.5 md:max-w-2xl">
         <button aria-label="Tutup pelajaran" className="btn btn-soft flex h-10 w-10 items-center justify-center" onClick={onClose}><Icon n="x" s={18} /></button>
         <div className="h-4 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface2)" }} role="progressbar" aria-valuenow={i + 1} aria-valuemax={steps.length} aria-label="Kemajuan pelajaran">
           <div className="h-full rounded-full transition-all duration-300" style={{ width: `${((i + 1) / steps.length) * 100}%`, background: color }} />
         </div>
         <span className="font-display text-sm font-extrabold" style={{ color: "var(--dim)" }}>{i + 1}/{steps.length}</span>
+      </div></div>
+      <div className="mx-auto w-full max-w-xl px-4 md:max-w-2xl">
+        {step?.langkah && <p className="font-display text-lg font-extrabold leading-tight">Langkah {i + 1} · {step.langkah}</p>}
+        <p className="truncate text-xs font-extrabold" style={{ color: "var(--dim)" }}>{title}</p>
       </div>
-      <p className="mx-auto w-full max-w-xl px-4 font-display text-sm font-extrabold" style={{ color: "var(--dim)" }}>{title}</p>
-      <div ref={scrollRef} className="mx-auto w-full max-w-xl flex-1 overflow-y-auto px-4 py-3">{step?.node}</div>
+      <div ref={scrollRef} className="mx-auto min-h-0 w-full max-w-xl flex-1 overflow-y-auto px-4 py-2.5 md:max-w-2xl">{step?.node}</div>
       {!step?.hideNext && (
-        <div className="pb-safe mx-auto w-full max-w-xl px-4 pb-4 pt-2">
-          <button className="btn btn-main w-full py-3.5 text-lg disabled:opacity-40" disabled={!step?.canNext}
+        <div className="pb-safe"><div className="mx-auto w-full max-w-xl px-4 pb-3 pt-1.5 md:max-w-2xl">
+          <button className="btn btn-main w-full py-3 text-lg disabled:opacity-40" disabled={!step?.canNext}
             onClick={() => { pop("tap"); step?.onNext?.(); if (i < steps.length - 1) setI(i + 1); }}>
             {step?.nextLabel ?? "LANJUT"}
           </button>
-        </div>
+        </div></div>
       )}
     </div>
   );
@@ -250,24 +253,26 @@ function JournalForm({ prompt, onSave, saving }: { prompt: string; onSave: (e: s
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
   return (
-    <div className="flex flex-col gap-3">
-      <Say src={sakaTenang} name="Saka">{prompt}</Say>
+    <div className="flex flex-col gap-2">
+      <Say src={sakaTenang} name="Saka" size={62}>{prompt}</Say>
       <p className="font-display text-sm font-extrabold">Perasaanmu sekarang?</p>
       <div className="flex flex-wrap gap-2">
         {EMOTIONS.map((e) => (
           <button key={e} aria-pressed={emotion === e} onClick={() => { setEmotion(e); pop(); }}
-            className="btn px-3.5 py-1.5 text-sm"
+            className="btn px-2.5 py-1 text-[13px]"
             style={emotion === e ? { background: "var(--accent)", color: "#fff", boxShadow: "0 3px 0 var(--accent-dark)" }
               : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)" }}>{e}</button>
         ))}
       </div>
-      <label className="font-display text-sm font-extrabold" htmlFor="intensity">Seberapa kuat? {intensity}/10</label>
-      <input id="intensity" type="range" min={1} max={10} value={intensity} onChange={(e) => setIntensity(Number(e.target.value))} className="w-full accent-[#9069e0]" />
-      <textarea aria-label="Tulisan jurnal" value={text} onChange={(e) => setText(e.target.value)} rows={4} {...FIELDS.addJournal.text}
+      <div className="flex items-center gap-3">
+        <label className="shrink-0 font-display text-sm font-extrabold" htmlFor="intensity">Seberapa kuat? {intensity}/10</label>
+        <input id="intensity" type="range" min={1} max={10} value={intensity} onChange={(e) => setIntensity(Number(e.target.value))} className="min-w-0 flex-1 accent-[#9069e0]" />
+      </div>
+      <textarea aria-label="Tulisan jurnal" value={text} onChange={(e) => setText(e.target.value)} rows={2} {...FIELDS.addJournal.text}
         placeholder="Tulis jujur saja, satu menit. Tidak dinilai, tidak ditunjukkan siapa pun."
         className="card w-full px-4 py-3 font-semibold outline-none" />
       {err && <p className="text-sm font-bold" style={{ color: "var(--red)" }}>{err}</p>}
-      <button className="btn btn-green py-3 text-base disabled:opacity-50" disabled={saving}
+      <button className="btn btn-green py-2.5 text-base disabled:opacity-50" disabled={saving}
         onClick={() => { if (!text.trim()) { setErr("Tulis dulu satu kalimat saja, sekecil apa pun."); return; } onSave(emotion, intensity, text.trim()); }}>
         Simpan jurnal
       </button>
@@ -300,33 +305,60 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
   });
 
   const kindColor = lesson.kind === "Fakta ilmiah" ? "#1899d6" : lesson.kind === "Teori" ? "#e07f00" : lesson.kind === "Filsafat stoik" ? "#6d4bc4" : "#46a302";
+  const artiLabel = lesson.kind === "Fakta ilmiah" ? "Label Fakta = didukung riset yang kuat." : lesson.kind === "Teori" ? "Label Teori = kerangka para ahli; berguna, sebagian masih diperdebatkan." : lesson.kind === "Filsafat stoik" ? "Label Filsafat = pendapat stoik berumur dua ribu tahun, bukan hasil laboratorium." : "Label Keterampilan = latihan praktis yang bisa kamu pakai hari ini.";
+  const berikutnya = chapter.lessons[li + 1]?.t ?? CHAPTERS[ci + 1]?.lessons[0]?.t;
+  // Alur selalu sama di semua 144 pelajaran dan terlihat dari layar
+  // pertama: Tujuan -> Materi -> Contoh nyata -> Latihan -> Praktek ->
+  // Jurnal -> Selesai. Satu langkah per layar, tombol bawah menyebut
+  // langkah berikutnya, jadi tidak pernah menebak sedang di mana.
+  const alur = [
+    ["Materi", "Saka menjelaskan, dua layar pendek"],
+    ["Contoh nyata", "Cerita Nara, lalu jawaban Saka"],
+    ["Latihan", "2 soal, langsung dibahas"],
+    ["Praktek", "5 menit di hidupmu, bukan di kepala"],
+    ["Jurnal", "1 menit, boleh dilewati"],
+  ] as const;
   return (
     <Runner title={`${chapter.title} · Pelajaran ${li + 1} dari ${chapter.lessons.length}`} color={chapter.color} onClose={onClose} steps={[
-      { canNext: true, node: (
-        <div className="flex flex-col gap-4">
+      { langkah: "Tujuan", canNext: true, nextLabel: "MULAI MATERI", node: (
+        <div className="flex flex-col gap-3">
           <div>
             <span className="rounded-full px-3 py-1 font-display text-xs font-extrabold text-white" style={{ background: kindColor }}>{lesson.kind}</span>
-            <h2 className="mt-2 font-display text-3xl font-extrabold leading-tight">{lesson.t}</h2>
+            <h2 className="mt-1.5 font-display text-2xl font-extrabold leading-tight">{lesson.t}</h2>
           </div>
-          <Say src={saka} name="Saka" size={88}>{lesson.materi[0]}</Say>
-          <div className="card px-4 py-3.5 text-[15px] font-semibold leading-relaxed">{lesson.materi[1]}</div>
-          <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>
-            {lesson.kind === "Fakta ilmiah" ? "Label Fakta = didukung riset yang kuat." : lesson.kind === "Teori" ? "Label Teori = kerangka para ahli; berguna, sebagian masih diperdebatkan." : lesson.kind === "Filsafat stoik" ? "Label Filsafat = pendapat stoik berumur dua ribu tahun, bukan hasil laboratorium." : "Label Keterampilan = latihan praktis yang bisa kamu pakai hari ini."}
-          </p>
+          <Say src={saka} name="Saka" size={60}>
+            Satu pelajaran pendek. Alurnya selalu sama:
+          </Say>
+          <ol className="card flex flex-col px-4 py-2">
+            {alur.map(([nama, isi], n) => (
+              <li key={nama} className="flex items-center gap-3 py-1" style={n ? { borderTop: "1.5px solid var(--border)" } : undefined}>
+                <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-sm font-extrabold text-white" style={{ background: chapter.color }}>{n + 1}</span>
+                <span className="min-w-0 text-sm font-semibold leading-snug"><b className="font-display">{nama}</b> — {isi}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-center text-xs font-extrabold" style={{ color: "var(--dim)" }}>Sekitar 10 menit · boleh berhenti kapan saja</p>
         </div>) },
-      { canNext: true, node: (
-        <div className="flex flex-col gap-4">
-          <h2 className="font-display text-2xl font-extrabold">Di hidup nyata</h2>
-          <Say src={nara} name="Nara" size={84}>{lesson.cerita}</Say>
-          <Say src={saka} name="Saka" size={84}>{lesson.jawab}</Say>
-          <Say src={kamu} name="Kamu" size={72}>Oke. Sekarang uji pemahamanku, Saka.</Say>
-        </div>) },
-      { canNext: answers[0] !== null, node: <QuizStep key="q0" quiz={lesson.kuis[0]} onAnswer={(ok) => setAnswers((a) => [ok, a[1] ?? null])} /> },
-      { canNext: answers[1] !== null, node: <QuizStep key="q1" quiz={lesson.kuis[1]} onAnswer={(ok) => setAnswers((a) => [a[0] ?? null, ok])} /> },
-      { canNext: practiced !== null, node: (
+      { langkah: "Materi", canNext: true, nextLabel: "LANJUT MATERI", node: (
         <div className="flex flex-col gap-3">
-          <h2 className="font-display text-2xl font-extrabold">Latihan nyata · 5 menit</h2>
-          <Say src={saka} name="Saka" size={84}>{lesson.praktik}</Say>
+          <Say src={saka} name="Saka" size={76}>{lesson.materi[0]}</Say>
+          <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>{artiLabel}</p>
+        </div>) },
+      { langkah: "Materi, bagian kedua", canNext: true, nextLabel: "LIHAT CONTOH NYATA", node: (
+        <div className="flex flex-col gap-3">
+          <div className="card px-4 py-3.5 text-[15px] font-semibold leading-relaxed">{lesson.materi[1]}</div>
+          <Say src={kamu} name="Kamu" size={62}>Kebayang sedikit. Contohnya di hidup nyata bagaimana, Saka?</Say>
+        </div>) },
+      { langkah: "Contoh nyata", canNext: true, nextLabel: "MULAI LATIHAN", node: (
+        <div className="flex flex-col gap-3">
+          <Say src={nara} name="Nara" size={70}>{lesson.cerita}</Say>
+          <Say src={saka} name="Saka" size={70}>{lesson.jawab}</Say>
+        </div>) },
+      { langkah: "Latihan · soal 1 dari 2", canNext: answers[0] !== null, nextLabel: "SOAL BERIKUTNYA", node: <QuizStep key="q0" quiz={lesson.kuis[0]} onAnswer={(ok) => setAnswers((a) => [ok, a[1] ?? null])} /> },
+      { langkah: "Latihan · soal 2 dari 2", canNext: answers[1] !== null, nextLabel: "KE PRAKTEK", node: <QuizStep key="q1" quiz={lesson.kuis[1]} onAnswer={(ok) => setAnswers((a) => [a[0] ?? null, ok])} /> },
+      { langkah: "Praktek 5 menit", canNext: practiced !== null, nextLabel: "KE JURNAL", node: (
+        <div className="flex flex-col gap-2.5">
+          <Say src={saka} name="Saka" size={70}>{lesson.praktik}</Say>
           <Breathing />
           <div className="grid grid-cols-2 gap-2.5">
             <button className="btn btn-green py-3" aria-pressed={practiced === true}
@@ -339,11 +371,10 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
           </div>
           {practiced === false && <p className="text-center text-sm font-bold" style={{ color: "var(--dim)" }}>Boleh. Latihannya menunggumu di Beranda hari ini.</p>}
         </div>) },
-      { canNext: journalDone, nextLabel: "LIHAT HASIL", onNext: () => { if (!result) finish.mutate(); }, node: (
-        <div className="flex flex-col gap-3">
-          <h2 className="font-display text-2xl font-extrabold">Jurnal 1 menit</h2>
+      { langkah: "Jurnal 1 menit", canNext: journalDone, nextLabel: "LIHAT HASIL", onNext: () => { if (!result) finish.mutate(); }, node: (
+        <div className="flex flex-col gap-2.5">
           {journalDone
-            ? <Say src={sakaTenang} name="Saka" size={96}>Tersimpan. Yang keluar dari kepala ke kata-kata biasanya mengecil. Lanjut ke hasilmu.</Say>
+            ? <Say src={sakaTenang} name="Saka" size={84}>Tersimpan. Yang keluar dari kepala ke kata-kata biasanya mengecil. Lanjut ke hasilmu.</Say>
             : <>
                 <JournalForm prompt={lesson.jurnal} saving={saveJournal.isPending}
                   onSave={(e, i, t) => saveJournal.mutate({ e, i, t })} />
@@ -352,18 +383,19 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
                 </button>
               </>}
         </div>) },
-      { canNext: true, hideNext: true, node: (
-        <div className="flex flex-col items-center gap-3 pt-4 text-center">
-          <img src={sakaTenang} alt="Saka si serigala duduk tenang" className="celebrate h-40 w-40 object-contain" />
+      { langkah: "Selesai", canNext: true, hideNext: true, node: (
+        <div className="flex flex-col items-center gap-2.5 pt-2 text-center">
+          <img src={sakaTenang} alt="Saka si serigala duduk tenang" className="celebrate h-32 w-32 object-contain" />
           <h2 className="font-display text-3xl font-extrabold">{score === 2 ? "Jernih sekali!" : score === 1 ? "Bagus, satu langkah lagi" : "Selesai — dan itu yang penting"}</h2>
           <p className="max-w-sm font-semibold" style={{ color: "var(--dim)" }}>
-            {lesson.t} selesai. Kuis {score} dari 2. {practiced ? "Latihan nyatanya juga sudah kamu lakukan." : "Latihan nyatanya masih menunggumu hari ini."}
+            {lesson.t} selesai. Kuis {score} dari 2. {practiced ? "Prakteknya juga sudah kamu lakukan." : "Prakteknya masih menunggumu hari ini."}
           </p>
           {result && result.coins > 0 && (
-            <div className="card flex items-center gap-2 px-5 py-3 font-display text-xl font-extrabold"><Coin s={26} /> +{result.coins} koin</div>
+            <div className="card flex items-center gap-2 px-5 py-2.5 font-display text-xl font-extrabold"><Coin s={26} /> +{result.coins} koin</div>
           )}
           {result && !result.first && <p className="text-sm font-bold" style={{ color: "var(--dim)" }}>Pengulangan tidak memberi koin lagi, tapi ingatanmu yang menguat.</p>}
-          <button className="btn btn-main mt-2 w-full max-w-sm py-3.5 text-lg" onClick={onClose}>SELESAI</button>
+          {berikutnya && <p className="text-sm font-extrabold" style={{ color: "var(--dim)" }}>Pelajaran berikutnya: {berikutnya}</p>}
+          <button className="btn btn-main mt-1 w-full max-w-sm py-3 text-lg" onClick={onClose}>SELESAI</button>
         </div>) },
     ]} />
   );
@@ -568,7 +600,7 @@ export function App() {
   const practicedToday = s.practice.some((p) => p.localDate === today());
 
   return (
-    <div className="mx-auto flex h-dvh-safe w-full max-w-xl flex-col" style={{ background: "var(--bg)" }}>
+    <div className="mx-auto flex h-dvh-safe w-full max-w-xl flex-col md:max-w-3xl" style={{ background: "var(--bg)" }}>
       <header className="pt-safe flex items-center gap-2 px-4 pb-1.5 pt-2.5">
         <span className="flex items-center gap-1.5 font-display text-lg font-extrabold" aria-label={`${s.profile.coins} koin`}><Coin />{s.profile.coins}</span>
         <button className="ml-1 flex items-center gap-1 rounded-full px-1.5 font-display text-lg font-extrabold" style={{ color: todayMet ? "#ff9600" : "var(--dim)" }}
@@ -587,10 +619,11 @@ export function App() {
 
       <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
         {tab === "beranda" && (
-          <div className="flex min-h-full flex-col gap-1.5">
+          <div className="grid min-h-full content-start gap-2 md:grid-cols-2 md:content-center md:gap-4 md:py-2">
+            <div className="flex flex-col gap-2 md:gap-3">
             <section className="relative overflow-hidden rounded-3xl px-4 py-2 text-white" style={{ background: theme.bg }}>
               <div className="flex items-center gap-3">
-                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[52px] w-[52px] shrink-0 object-contain" />
+                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[52px] w-[52px] shrink-0 object-contain md:h-24 md:w-24" />
                 <div className="min-w-0">
                   <p className="font-display text-xs font-extrabold opacity-85">Saka · guru psikologimu</p>
                   <p className="font-display text-[14px] font-extrabold leading-snug">{s.profile.name ? `Halo, ${s.profile.name}. ` : ""}{line}</p>
@@ -606,15 +639,17 @@ export function App() {
 
             <TargetCard goal={s.profile.dailyGoalMinutes} seconds={waktu.secondsToday}
               streak={streak} todayMet={todayMet} onOpen={() => setTargetOpen(true)} />
+            </div>
+            <div className="flex flex-col gap-2 md:gap-3">
 
             {next ? (
               <section className="card px-4 py-2.5">
                 <p className="text-xs font-black uppercase tracking-wide" style={{ color: CHAPTERS[next.ci]?.dark }}>
                   {CHAPTERS[next.ci]?.semester} · {CHAPTERS[next.ci]?.title}
                 </p>
-                <h1 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight">{CHAPTERS[next.ci]?.lessons[next.li]?.t}</h1>
+                <h1 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight md:text-2xl">{CHAPTERS[next.ci]?.lessons[next.li]?.t}</h1>
                 <p className="mt-0.5 text-[13px] font-semibold" style={{ color: "var(--dim)" }}>
-                  Pelajaran {next.li + 1}/{CHAPTERS[next.ci]?.lessons.length} · latihan 5 menit · jurnal 1 menit
+                  Pelajaran {next.li + 1}/{CHAPTERS[next.ci]?.lessons.length} · materi → contoh → latihan → praktek → jurnal
                 </p>
                 <button className="btn btn-main mt-2 w-full py-2.5 text-lg" onClick={() => { pop(); setOpen(next); }}>
                   {s.completions.length ? "LANJUT MAIN" : "MULAI BELAJAR"}
@@ -645,13 +680,14 @@ export function App() {
               <Icon n="grad" s={30} />
               <span className="min-w-0 flex-1">
                 <span className="block font-display text-[17px] font-extrabold leading-tight">Ruang Kuliah Lengkap</span>
-                <span className="whitespace-nowrap text-[11px] font-bold opacity-90">{CHAPTERS.length} bab · {TOTAL_LESSONS} pelajaran · video Saka & YouTube</span>
+                <span className="text-xs font-bold leading-snug opacity-90">{CHAPTERS.length} bab · {TOTAL_LESSONS} pelajaran · video Saka & YouTube</span>
               </span>
               <span aria-hidden className="font-display text-2xl font-extrabold">›</span>
             </button>
-            <p className="flex items-center justify-center gap-2 text-center text-[11px] font-extrabold" style={{ color: practicedToday ? "var(--green-dark)" : "var(--dim)" }}>
+            <p className="flex items-center justify-center gap-2 text-center text-xs font-extrabold" style={{ color: practicedToday ? "var(--green-dark)" : "var(--dim)" }}>
               {practicedToday ? <><Icon n="check" s={17} /> Latihan nyata hari ini sudah dilakukan</> : "Latihan nyata hari ini ada di pelajaran berikutnya"}
             </p>
+            </div>
           </div>
         )}
 
@@ -681,7 +717,7 @@ export function App() {
       {open && <LessonRunner ci={open.ci} li={open.li} character={s.profile.character} onClose={() => setOpen(null)} />}
       {ytBab && (
         <div className="fixed inset-0 z-40 overflow-y-auto" style={{ background: "var(--bg)" }} role="dialog" aria-label="Video YouTube bab ini">
-          <div className="pt-safe pb-safe mx-auto w-full max-w-xl px-4"><VideoYoutube babAwal={ytBab} onBack={() => setYtBab(null)} /></div>
+          <div className="pt-safe pb-safe mx-auto w-full max-w-xl px-4 md:max-w-3xl"><VideoYoutube babAwal={ytBab} onBack={() => setYtBab(null)} /></div>
         </div>
       )}
       {exam !== null && <ExamRunner ci={exam} onClose={() => setExam(null)} />}
@@ -717,12 +753,12 @@ function Welcome({ onDone }: { onDone: () => void }) {
   const [character, setCharacter] = useState<"cowok" | "cewek">("cowok");
   const save = useMutation({ mutationFn: () => api.saveProfile({ name: name.trim(), character }), onSuccess: onDone, onError: () => {} });
   return (
-    <div className="mx-auto flex h-dvh-safe w-full max-w-xl flex-col overflow-y-auto px-5 py-3 pb-safe" style={{ background: "var(--bg)" }}>
-      <div className="flex flex-1 flex-col justify-center gap-3">
-        <Say src={saka} name="Saka" size={82}>
+    <div className="mx-auto flex h-dvh-safe w-full max-w-xl flex-col overflow-y-auto px-5 py-2 pb-safe md:max-w-2xl" style={{ background: "var(--bg)" }}>
+      <div className="flex flex-1 flex-col justify-center gap-2.5">
+        <Say src={saka} name="Saka" size={68}>
           Halo! Aku <b>Saka</b>, serigala guru psikologimu. Qori mengajar bahasa Inggris, Bibo mengajar bicara. Di sini kita belajar <b>dirimu sendiri</b> — emosi, nafsu, dan cara memegang setirnya.
         </Say>
-        <div className="card px-4 py-3 text-sm font-semibold leading-relaxed">
+        <div className="card px-4 py-2.5 text-sm font-semibold leading-snug">
           Seperti kuliah psikologi: {CHAPTERS.length} bab, dari otak sampai stoik. Tiap pelajaran berlabel fakta, teori, atau filsafat. Lima menit sehari cukup.
         </div>
         <div>
@@ -733,7 +769,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
                 className="btn flex flex-col items-center py-2"
                 style={character === id ? { background: "var(--info-bg)", border: "3px solid var(--accent)", boxShadow: "0 3px 0 var(--accent-dark)" }
                   : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)" }}>
-                <img src={img} alt={`Kamu ${label.toLowerCase()}`} className="h-16 w-16 object-contain" />
+                <img src={img} alt={`Kamu ${label.toLowerCase()}`} className="h-14 w-14 object-contain md:h-20 md:w-20" />
                 <span className="font-display font-extrabold">{label}</span>
               </button>
             ))}
@@ -924,7 +960,7 @@ function ProfileTab({ s, kamu, streak }: { s: State; kamu: string; streak: numbe
               aria-label={`Tema ${t.name}${s.profile.ownedThemes.includes(t.id) ? "" : `, ${t.price} koin`}`}
               className="flex flex-col items-center gap-1">
               <span className="h-14 w-full rounded-2xl" style={{ background: t.bg, outline: s.profile.theme === t.id ? "3px solid var(--accent)" : "2px solid var(--border)", outlineOffset: 2 }} />
-              <span className="text-center font-display text-[11px] font-extrabold leading-tight">{t.name}</span>
+              <span className="text-center font-display text-xs font-extrabold leading-tight">{t.name}</span>
               <span className="flex items-center gap-1 text-[11px] font-black" style={{ color: "var(--dim)" }}>
                 {s.profile.ownedThemes.includes(t.id) ? "Punya" : <><Coin s={12} />{t.price}</>}
               </span>

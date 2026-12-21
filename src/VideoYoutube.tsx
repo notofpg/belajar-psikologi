@@ -10,7 +10,20 @@
 // menolak jalan (error 153) bila asal halaman disembunyikan total.
 // Semua link diverifikasi 2026-12-21 lewat oEmbed resmi YouTube (judul,
 // kanal, bisa di-embed) dan durasi dari halaman videonya.
-import { useState } from "react";
+//
+// PERBAIKAN 2026-12-21 (pengguna: "video-videonya enggak bisa dibuka
+// semua"): penyebab aslinya bukan kreator — ke-22 video dicek ulang satu
+// per satu, semuanya playableInEmbed=true. Di website, CSP vercel.json
+// tidak punya frame-src, jadi default-src 'self' MEMBLOKIR iframe
+// YouTube sebelum sempat dimuat (ditambah Referrer-Policy no-referrer).
+// CSP website diperbaiki (frame-src YouTube + referrer strict-origin +
+// izin autoplay/fullscreen/encrypted-media untuk pemutar). Di sini
+// pemutar juga tidak lagi loading=lazy (baru dimuat saat diketuk, jadi
+// harus langsung jalan) dan hidupnya dibuktikan lewat jabat tangan
+// postMessage resmi pemutar (enablejsapi): bila dalam 12 detik tidak ada
+// kabar dari youtube.com, atau pemutar mengirim error, muncul baris
+// jujur + Coba lagi + cadangan sumbernya — bukan kotak kosong diam-diam.
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { CHAPTERS } from "./curriculum";
@@ -125,19 +138,44 @@ function Kartu({ v, aktif, onPutar, onTutup }: { v: VideoYT; aktif: boolean; onP
   const babJudul = v.bab.map((id) => CHAPTERS.find((c) => c.id === id)?.title).filter(Boolean).join(" · ");
   // Diputar di tempat: autoplay supaya satu ketukan langsung jalan,
   // playsinline supaya tidak dilempar ke aplikasi/layar lain di HP,
-  // subtitle dinyalakan untuk video Inggris.
-  const sumber = `https://www.youtube.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0&hl=id${v.bahasa === "Inggris" ? "&cc_load_policy=1" : ""}`;
+  // subtitle dinyalakan untuk video Inggris, enablejsapi supaya pemutar
+  // bisa mengabari kita bahwa ia benar-benar hidup (atau error).
+  const sumber = `https://www.youtube.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0&hl=id&enablejsapi=1${v.bahasa === "Inggris" ? "&cc_load_policy=1&cc_lang_pref=id" : ""}`;
+  const bingkai = useRef<HTMLIFrameElement>(null);
+  const [jalan, setJalan] = useState(false);
+  const [macet, setMacet] = useState(false);
+  const [coba, setCoba] = useState(0); // naik = pemutar dimuat ulang dari nol
+  useEffect(() => {
+    if (!aktif) { setJalan(false); setMacet(false); return; }
+    setJalan(false); setMacet(false);
+    let hidup = false;
+    const dengar = (e: MessageEvent) => {
+      if (e.origin !== "https://www.youtube.com") return;
+      let pesan: { event?: string } = {};
+      try { pesan = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
+      if (pesan.event === "onError") { setMacet(true); return; }
+      hidup = true; setJalan(true); setMacet(false); // kabar apa pun = pemutar sungguhan jalan
+    };
+    window.addEventListener("message", dengar);
+    // Jabat tangan resmi pemutar YouTube, diulang sampai ia menjawab.
+    const sapa = window.setInterval(() => {
+      if (hidup) return;
+      bingkai.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: v.id, channel: "widget" }), "https://www.youtube.com");
+    }, 500);
+    const batas = window.setTimeout(() => { if (!hidup) setMacet(true); }, 12000);
+    return () => { window.removeEventListener("message", dengar); window.clearInterval(sapa); window.clearTimeout(batas); };
+  }, [aktif, coba, v.id]);
   return (
     <article className="card overflow-hidden">
       <div className="relative w-full" style={{ aspectRatio: "16/9", background: "#191427" }}>
         {aktif ? (
           <>
-            <p className="absolute inset-0 flex items-center justify-center text-sm font-extrabold text-white/80">Memuat pemutar…</p>
-            <iframe className="absolute inset-0 h-full w-full" title={v.judul} loading="lazy"
+            <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm font-extrabold text-white/80">Memuat pemutar YouTube… butuh internet ya.</p>
+            <iframe key={coba} ref={bingkai} className="absolute inset-0 h-full w-full" title={v.judul}
               src={sumber}
               sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
               referrerPolicy="strict-origin-when-cross-origin"
-              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen />
           </>
         ) : (
           <button className="absolute inset-0 flex h-full w-full flex-col items-center justify-center gap-2.5 px-5 text-center"
@@ -156,9 +194,23 @@ function Kartu({ v, aktif, onPutar, onTutup }: { v: VideoYT; aktif: boolean; onP
         <h3 className="font-display text-[17px] font-extrabold leading-tight">{v.judul}</h3>
         <p className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--accent-dark)" }}>{v.topik}{babJudul ? ` · Bab: ${babJudul}` : ""}</p>
         {aktif && (
-          <button className="btn btn-soft self-start px-3.5 py-1.5 text-sm" onClick={() => { pop(); onTutup(); }}>
-            ✕ Tutup pemutar
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn btn-soft px-3.5 py-1.5 text-sm" onClick={() => { pop(); onTutup(); }}>
+              ✕ Tutup pemutar
+            </button>
+            {jalan && !macet && <span className="text-xs font-black" style={{ color: "var(--green-dark)" }}>▶ Pemutar jalan di sini</span>}
+          </div>
+        )}
+        {aktif && macet && (
+          <div className="flex flex-col gap-2 rounded-2xl px-3.5 py-3" style={{ background: "var(--info-bg)", color: "var(--info-text)" }}>
+            <p className="text-sm font-bold leading-snug">
+              Pemutarnya belum mengabari apa-apa. Biasanya sambungan internetnya lagi lambat, atau tempat kamu membuka aplikasi ini memblokir pemutar dari luar. Videonya sendiri boleh diputar di luar YouTube — sudah kucek. Tunggu sebentar, atau:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn btn-main px-3.5 py-1.5 text-sm" onClick={() => { pop(); setCoba((c) => c + 1); }}>Coba putar lagi</button>
+              <a className="btn btn-soft px-3.5 py-1.5 text-sm" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">Buka videonya (cadangan)</a>
+            </div>
+          </div>
         )}
         <p className="text-sm font-semibold leading-snug"><b>Kenapa Saka memilihnya:</b> {v.kenapa}</p>
         <ul className="flex flex-col gap-0.5">
@@ -192,7 +244,7 @@ export function VideoYoutube({ onBack, babAwal }: { onBack: () => void; babAwal?
         <h2 className="font-display text-2xl font-extrabold leading-tight">Video YouTube Pilihan</h2>
       </div>
       <div className="flex items-start gap-2">
-        <img src={saka} alt="Saka" className="h-[78px] w-[78px] shrink-0 object-contain" />
+        <img src={saka} alt="Saka" className="h-16 w-16 shrink-0 object-contain" />
         <div className="bubble card mt-1 min-w-0 flex-1 px-4 py-3 text-[15px] font-semibold leading-snug">
           {VIDEO_YT.length} video kupilihkan dari guru-guru sungguhan di YouTube: <b>Satu Persen, TED, CrashCourse, Einzelgänger</b>.
           Ini <b>video milik mereka</b>, tapi <b>diputar langsung di sini</b> lewat pemutar resmi YouTube — kamu <b>tidak perlu pindah ke aplikasi YouTube</b>. Ketuk <b>Tonton di sini</b>, videonya jalan di tempat itu juga. Baru dimuat saat diketuk, jadi tetap ringan. Butuh internet ya.
@@ -208,7 +260,7 @@ export function VideoYoutube({ onBack, babAwal }: { onBack: () => void; babAwal?
       </div>
       {daftar.length === 0
         ? <p className="card px-4 py-3 text-sm font-bold" style={{ color: "var(--dim)" }}>Belum ada video YouTube untuk bab ini. Video Kuliah Saka-nya tetap ada, dan ketuk Semua untuk perpustakaannya.</p>
-        : daftar.map((v) => <Kartu key={v.id} v={v} aktif={diputar === v.id} onPutar={() => setDiputar(v.id)} onTutup={() => setDiputar(null)} />)}
+        : <div className="grid items-start gap-3 md:grid-cols-2">{daftar.map((v) => <Kartu key={v.id} v={v} aktif={diputar === v.id} onPutar={() => setDiputar(v.id)} onTutup={() => setDiputar(null)} />)}</div>}
     </div>
   );
 }
