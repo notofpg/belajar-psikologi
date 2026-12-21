@@ -353,3 +353,116 @@ test("materi dibacakan suara AI alami dengan key pengguna; soal dan pilihan TIDA
   assert.match(app, /onLanjut=\{\(\) => \{\s*\/\/ Beralur tanpa keluar/);
   assert.doesNotMatch(app, /onClick=\{onClose\}>LANJUT KE LANGKAH BERIKUTNYA/, "tombol lanjut tidak boleh menutup");
 });
+
+/* --- AI bawaan Saka di server Vercel (2026-12-21 malam) ---
+   Pemilik: "kalo pengguna ga punya api key pake api key aku aja taro di
+   envo vercel ... respon yang bener dan jangan terlalu lama", lalu tiga
+   key gratis dipakai bergantian, tidak dibatasi ketat. Key uji palsu +
+   respons Google simulasi; key asli tidak pernah diminta. */
+const { handlerSaka, resetUntukTes } = await import("../api/_saka-core.js");
+const KEY_UJI = ["AQ.UjiPalsuSatu123456", "AQ.UjiPalsuDua1234567", "AQ.UjiPalsuTiga123456"];
+const pasangEnv = (keys) => {
+  ["GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_MODEL"].forEach((n) => delete process.env[n]);
+  keys.forEach((k, i) => { process.env[`GEMINI_API_KEY_${i + 1}`] = k; });
+  resetUntukTes();
+};
+const panggilServer = async ({ method = "POST", body = { message: "kenapa aku marah terus?", context: "", history: [] }, headers = {} } = {}) => {
+  const req = { method, body, headers: { host: "belajar-psikologi.vercel.app", "x-forwarded-for": "1.2.3.4", ...headers } };
+  const res = { statusCode: 0, setHeader() {}, end(t) { this.teks = t; } };
+  await handlerSaka(req, res);
+  return { status: res.statusCode, data: JSON.parse(res.teks || "{}"), teks: res.teks };
+};
+
+test("AI bawaan belum dipasang: jujur, dan krisis tetap dijawab manusiawi", async () => {
+  pasangEnv([]);
+  assert.deepEqual((await panggilServer({ method: "GET" })).data, { bawaan: false });
+  const r = await panggilServer();
+  assert.equal(r.status, 503); assert.equal(r.data.kode, "belum_dipasang");
+  const krisis = await panggilServer({ body: { message: "aku ingin mati saja", context: "", history: [] } });
+  assert.equal(krisis.status, 200);
+  assert.match(krisis.data.reply, /SEJIWA/); assert.match(krisis.data.reply, /119/); assert.match(krisis.data.reply, /112/);
+});
+
+test("tiga key bergantian tiap pertanyaan, model di-cache, key tidak pernah bocor", async () => {
+  pasangEnv(KEY_UJI);
+  assert.deepEqual((await panggilServer({ method: "GET" })).data, { bawaan: true });
+  const panggilan = pasangFetch((url) => url.includes("/models?") ? jsonRes(200, DAFTAR) : gOk("Emosi itu gelombang, bukan perintah. Satu jeda hari ini."));
+  const hasil = [];
+  for (let n = 0; n < 4; n++) hasil.push(await panggilServer());
+  assert.ok(hasil.every((r) => r.status === 200 && /gelombang/.test(r.data.reply)));
+  const gen = panggilan.filter((c) => c.url.includes("generateContent"));
+  assert.deepEqual(gen.map((c) => c.init.headers["x-goog-api-key"]), [KEY_UJI[0], KEY_UJI[1], KEY_UJI[2], KEY_UJI[0]],
+    "bergantian 1-2-3-1 supaya hemat");
+  assert.equal(panggilan.filter((c) => c.url.includes("/models?")).length, 3,
+    "daftar model tiap key sekali lalu di-cache: pertanyaan biasa satu panggilan, tidak lama");
+  assert.match(gen[0].url, /flash-lite/, "model ringan cepat dulu");
+  assert.match(gen[0].init.body, /"thinkingLevel":"low"/, "berpikir diringankan");
+  assert.match(gen[0].init.body, /systemInstruction.*Saka, serigala guru psikologi/s, "prompt dikunci server");
+  assert.match(gen[0].init.body, /jangan mendiagnosis/, "guru, bukan klinis");
+  for (const r of hasil) for (const k of KEY_UJI) assert.ok(!r.teks.includes(k), "key tidak sampai browser");
+  for (const c of panggilan) { assert.ok(!c.url.includes("AQ."), "key tidak masuk URL"); assert.equal(c.init.headers.Authorization, undefined); }
+});
+
+test("kena kuota 429 langsung pindah key; key ditolak semua dijawab jujur tanpa bocor", async () => {
+  pasangEnv(KEY_UJI);
+  const panggilan = pasangFetch((url, init) => {
+    if (url.includes("/models?")) return jsonRes(200, DAFTAR);
+    if (init.headers["x-goog-api-key"] === KEY_UJI[0]) return gErr(429, "RESOURCE_EXHAUSTED", "per day limit exceeded");
+    return gOk("Duduk sini. Kita pelan-pelan.");
+  });
+  const r = await panggilServer();
+  assert.equal(r.status, 200); assert.match(r.data.reply, /pelan-pelan/);
+  const gen = panggilan.filter((c) => c.url.includes("generateContent"));
+  assert.deepEqual(gen.map((c) => c.init.headers["x-goog-api-key"]), [KEY_UJI[0], KEY_UJI[1]], "429 pindah key, bukan mati");
+
+  pasangEnv(KEY_UJI);
+  pasangFetch(() => gErr(400, "INVALID_ARGUMENT", "API key not valid.", "API_KEY_INVALID"));
+  const ditolak = await panggilServer();
+  assert.equal(ditolak.status, 502); assert.equal(ditolak.data.kode, "key_ditolak");
+  assert.match(ditolak.data.pesan, /bukan salahmu/);
+  for (const k of KEY_UJI) assert.ok(!ditolak.teks.includes(k));
+});
+
+test("perlindungan dasar saja: pesan kepanjangan, asal asing, rem bot longgar", async () => {
+  pasangEnv(KEY_UJI);
+  pasangFetch((url) => url.includes("/models?") ? jsonRes(200, DAFTAR) : gOk("Baik."));
+  assert.equal((await panggilServer({ body: { message: "a".repeat(2001), context: "", history: [] } })).status, 400);
+  assert.equal((await panggilServer({ headers: { origin: "https://situs-orang-lain.example" } })).status, 403);
+  assert.equal((await panggilServer({ headers: { origin: "https://belajar-psikologi.vercel.app" } })).status, 200);
+  // Manusia tidak menyentuhnya: 10/menit lolos, yang ke-11 direm.
+  pasangEnv(KEY_UJI);
+  pasangFetch((url) => url.includes("/models?") ? jsonRes(200, DAFTAR) : gOk("Baik."));
+  let terakhir;
+  for (let n = 0; n < 11; n++) terakhir = await panggilServer();
+  assert.equal(terakhir.status, 429); assert.equal(terakhir.data.kode, "terlalu_cepat");
+  assert.equal((await panggilServer({ headers: { "x-forwarded-for": "5.6.7.8" } })).status, 200, "IP lain tidak ikut kena");
+  pasangEnv([]);
+});
+
+test("aplikasi: tanpa key ke AI bawaan, belum aktif ke mode lokal, key pengguna nomor satu", async () => {
+  store.delete("belajar-psikologi-ai-keys-v1");
+  let panggilan = pasangFetch((url) => {
+    assert.equal(url, "/api/saka", "browser hanya bicara ke server aplikasi");
+    return jsonRes(200, { reply: "Jawaban AI bawaan: jeda dulu, baru pilih kata." });
+  });
+  assert.match((await askSaka({ message: "aku marah", context: "", history: [] })).reply, /AI bawaan/);
+  assert.equal(modeSaka().sumber, "bawaan");
+
+  pasangFetch(() => jsonRes(503, { kode: "belum_dipasang", pesan: "belum" }));
+  assert.match((await askSaka({ message: "siapa presiden prancis tahun 1870", context: "", history: [] })).reply,
+    /mode lokal, bukan AI/, "belum dipasang jatuh ke lokal berlabel, bukan error");
+
+  pasangFetch(() => jsonRes(429, { kode: "terlalu_cepat", pesan: "Pelan-pelan ya." }));
+  await assert.rejects(() => askSaka({ message: "halo", context: "", history: [] }), /Pelan-pelan/,
+    "rem pengaman ditampilkan apa adanya, tidak disamarkan jadi lokal");
+
+  store.set("belajar-psikologi-ai-keys-v1", JSON.stringify([{
+    id: 1, key: "AQ." + "UjiPalsu".repeat(6), provider: "gemini", model: "gemini-4-hydrogen",
+    models: ["gemini-4-hydrogen"], ok: true, aktif: true, title: "Terhubung", testedAt: "",
+  }]));
+  panggilan = pasangFetch(() => gOk("Jawaban dari key-mu sendiri."));
+  assert.match((await askSaka({ message: "aku cemas", context: "", history: [] })).reply, /key-mu sendiri/);
+  assert.ok(panggilan.every((c) => c.url.includes("generativelanguage.googleapis.com")),
+    "key pengguna didahulukan dan langsung ke providernya, server aplikasi tidak disentuh");
+  store.delete("belajar-psikologi-ai-keys-v1");
+});

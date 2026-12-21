@@ -2,20 +2,31 @@
 // (Gemini AIza/AQ., OpenAI sk-, Claude sk-ant-, OpenRouter sk-or-, Groq
 // gsk_), model diambil dari daftar nyata provider dan koneksinya diuji
 // sungguhan. Tanpa nama key, tanpa pilihan provider manual, tanpa batas
-// jumlah key. Key hanya di localStorage Chrome ini. Tanpa key, Saka
-// memakai mode lokal yang dilabeli jujur: bukan AI.
-import { useState } from "react";
-import { daftarKey, hapusKey, jadikanAktif, modeSaka, tambahKey, ujiKey, type KeyInfo } from "./saka-ai";
+// jumlah key. Key hanya di localStorage Chrome ini dan selalu didahulukan.
+// Tanpa key, Saka memakai AI bawaan aplikasi (key pemilik di server
+// Vercel, tidak pernah sampai browser); bila itu belum aktif, mode lokal
+// yang dilabeli jujur: bukan AI.
+import { useEffect, useState } from "react";
+import { cekAiBawaan, daftarKey, hapusKey, jadikanAktif, modeSaka, tambahKey, ujiKey, type KeyInfo } from "./saka-ai";
 import { pop } from "./music";
 
+/** Status AI bawaan ditanya sekali ke server, lalu layarnya disegarkan. */
+function useModeSaka() {
+  const [, segarkan] = useState(0);
+  useEffect(() => { let hidup = true; void cekAiBawaan().then(() => { if (hidup) segarkan((n) => n + 1); }); return () => { hidup = false; }; }, []);
+  return modeSaka();
+}
+
 export function SakaModeBadge() {
-  const m = modeSaka();
+  const m = useModeSaka();
   return (
     <p role="status" className="rounded-2xl px-4 py-2.5 text-sm font-bold leading-snug"
       style={{ background: m.ai ? "var(--good-bg)" : "var(--info-bg)", color: m.ai ? "var(--good-text)" : "var(--info-text)" }}>
-      {m.ai
+      {m.sumber === "key"
         ? `Saka menjawab dengan ${m.label}. Key-mu hanya tersimpan di Chrome ini.`
-        : "Mode lokal — bukan AI. Tanggapan Saka aturan dari kurikulum di perangkat ini. Tempel API key milikmu di Profil > Otak Saka bila ingin diskusi bebas dengan AI."}
+        : m.sumber === "bawaan"
+          ? "Saka menjawab dengan AI bawaan aplikasi — kamu tidak perlu API key. Pertanyaanmu dikirim ke server aplikasi lalu ke Google Gemini; progres, jurnal, dan catatanmu tetap hanya di Chrome ini."
+          : "Mode lokal — bukan AI. AI bawaan belum aktif, jadi tanggapan Saka aturan dari kurikulum di perangkat ini. Tempel API key milikmu di Profil > Otak Saka bila ingin diskusi bebas dengan AI."}
     </p>
   );
 }
@@ -27,7 +38,7 @@ export function SakaSettings() {
   const [sibuk, setSibuk] = useState<string>("");
   const [pesan, setPesan] = useState("");
   const [hapusId, setHapusId] = useState<number | null>(null);
-  const m = modeSaka();
+  const m = useModeSaka();
   const segar = () => setKeys(daftarKey());
 
   const tambah = async () => {
@@ -51,9 +62,11 @@ export function SakaSettings() {
     <section className="card px-4 py-3.5" aria-label="Otak Saka, API key">
       <h3 className="font-display text-lg font-extrabold">Otak Saka — API Key</h3>
       <p className="mt-1 text-sm font-semibold leading-relaxed" style={{ color: "var(--dim)" }}>
-        {m.ai
-          ? `Saka menjawab diskusi dan roleplay dengan ${m.label}.`
-          : "Belum ada key terhubung. Website ini tidak punya AI bawaan, jadi Saka memakai mode lokal (bukan AI). Tempel API key milikmu bila ingin diskusi bebas — semua pelajaran, video, dan latihan tetap jalan tanpa key."}
+        {m.sumber === "key"
+          ? `Saka menjawab diskusi dan roleplay dengan ${m.label}. Key-mu selalu didahulukan; AI bawaan aplikasi hanya cadangan bila key-mu sedang gagal.`
+          : m.sumber === "bawaan"
+            ? "Kamu tidak perlu API key: Saka sudah menjawab dengan AI bawaan aplikasi. Key sendiri hanya perlu bila kamu ingin kuota dan modelmu sendiri, dan untuk suara AI alami yang membacakan materi. Semua pelajaran, video, dan latihan tetap jalan tanpa key."
+            : "AI bawaan aplikasi belum aktif, jadi Saka memakai mode lokal (bukan AI). Tempel API key milikmu bila ingin diskusi bebas — semua pelajaran, video, dan latihan tetap jalan tanpa key."}
       </p>
       <p className="mt-1 text-sm font-semibold leading-relaxed" style={{ color: "var(--dim)" }}>
         Cukup tempel key-nya. Gemini (AIza…/AQ.…), OpenAI (sk-…), Claude (sk-ant-…), OpenRouter (sk-or-…),
@@ -61,7 +74,7 @@ export function SakaSettings() {
         Key dari Google AI Studio (AIza… lama atau AQ.… baru) dua-duanya bisa. Kalau satu model kena kuota gratis atau
         sudah pensiun, Saka pindah model sendiri — key yang sudah terpasang tidak perlu dipasang ulang. Kalau tetap gagal,
         penyebab persisnya dari Google ditulis di sini beserta cara membetulkannya.
-        Key hanya tersimpan di Chrome perangkat ini, tidak dikirim ke server kami — kami tidak punya server.
+        Key-mu hanya tersimpan di Chrome perangkat ini dan dikirim langsung ke providernya, tidak pernah ke server aplikasi. Tanpa key, yang dikirim ke server aplikasi hanya pertanyaanmu ke Saka.
       </p>
       <div className="mt-2.5 flex gap-2">
         <input aria-label="Tempel API key di sini" type={lihat ? "text" : "password"} autoComplete="off" spellCheck={false}

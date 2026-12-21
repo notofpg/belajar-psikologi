@@ -2,7 +2,7 @@
 // install (ditemukan dari index.html), jadi offline tetap jalan setelah
 // kunjungan pertama. Panggilan API AI pengguna tidak pernah di-cache (beda origin,
 // butuh internet, dan key tidak boleh tersimpan di cache).
-const CACHE = "belajar-psikologi-2026.12.21-r2";
+const CACHE = "belajar-psikologi-2026.12.21-r3";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 // Daftar aset JS/CSS hasil build (termasuk chunk layar lazy) disuntik
@@ -46,7 +46,9 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
+  // /api/saka (AI bawaan) tidak pernah di-cache: status dan jawabannya
+  // harus selalu segar dari server.
+  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {

@@ -1,7 +1,8 @@
 // Adaptasi runtime website Belajar Psikologi.
 //
 // Di Muse, `api` memanggil server actions Space (database Muse). Di
-// website tidak ada server: fungsi-fungsi yang sama persis, aturan koin
+// website tidak ada database (satu-satunya server adalah /api/saka, AI
+// bawaan): fungsi-fungsi yang sama persis, aturan koin
 // yang sama persis, tapi penyimpanannya localStorage Chrome pengguna
 // sendiri. Progres, jurnal, laporan, dan API key TIDAK PERNAH meninggalkan
 // perangkat ini, terpisah dari Muse dan dari pengguna lain — HP baru
@@ -211,7 +212,7 @@ export const api = {
     return { ok: true };
   },
 
-  // Diskusi Saka: AI milik pengguna bila ada API key, mode lokal berlabel
-  // bila tidak. Lihat saka-ai.ts.
+  // Diskusi Saka: key pengguna didahulukan, lalu AI bawaan aplikasi
+  // (/api/saka), mode lokal berlabel bila dua-duanya tidak ada. saka-ai.ts.
   askSaka,
 };

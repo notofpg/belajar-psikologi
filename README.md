@@ -47,7 +47,8 @@ dilabeli jujur: **Fakta ilmiah / Teori / Filsafat stoik / Keterampilan**.
 
 ## Progres dan API key
 
-Website ini tidak punya server dan tidak punya database.
+Website ini tidak punya database. Satu-satunya server adalah fungsi
+Vercel `/api/saka` untuk AI bawaan (lihat di bawah).
 
 - Progres, jurnal, laporan, dan transkrip hanya di **localStorage Chrome
   pengguna**, lagu sendiri di IndexedDB. Terpisah dari Muse dan dari
@@ -58,8 +59,17 @@ Website ini tidak punya server dan tidak punya database.
   daftar nyata provider dan koneksinya diuji sungguhan. Tanpa batas jumlah
   key, error dijelaskan dalam bahasa Indonesia. Key hanya di localStorage
   Chrome ini dan dikirim lewat header ke endpoint resmi providernya.
-- Tanpa key, Saka memakai **mode lokal yang dilabeli jelas: bukan AI**.
-  Semua pelajaran, video, dan latihan tetap jalan.
+- **Tanpa key, Saka memakai AI bawaan aplikasi** (2026-12-21): browser
+  hanya mengirim pertanyaan ke `/api/saka`; tiga key Gemini gratis pemilik
+  tinggal di environment Vercel (`GEMINI_API_KEY_1/2/3`, dipakai bergantian,
+  kena kuota 429 pindah key) dan tidak pernah sampai ke browser. Prompt
+  Saka dikunci di server, model ringan cepat di-cache, rem anti-abuse
+  longgar saja (10 pertanyaan/menit, 300/hari per IP). Key pengguna sendiri
+  selalu didahulukan. Bila key env belum dipasang, Saka memakai **mode
+  lokal yang dilabeli jelas: bukan AI**. Suara AI alami membacakan materi
+  tetap memakai key pengguna (kuota suara cepat habis); tanpa key, suara
+  perangkat berlabel. Semua pelajaran, video, dan latihan tetap jalan.
+  Cara pemilik memasang key: lihat `.env.example`.
 
 ## Menjalankan
 

@@ -1,16 +1,24 @@
 // Otak Saka di website Belajar Psikologi.
 //
-// Website ini TIDAK punya AI bawaan dan tidak punya server. Dua keadaan,
-// selalu dilabeli jujur di layar:
+// Tiga keadaan, selalu dilabeli jujur di layar, urutan ini persis:
 // 1. Ada API key milik pengguna (ditempel saja, provider terdeteksi
 //    otomatis: Gemini AIza/AQ., OpenAI sk-, Claude sk-ant-, OpenRouter
-//    sk-or-, Groq gsk_). Tanpa batas jumlah key. Key hanya disimpan di
-//    localStorage Chrome pengguna, dikirim lewat header ke endpoint resmi
-//    providernya, tidak pernah masuk repo, log, atau URL. Error dijelaskan
+//    sk-or-, Groq gsk_). Key pengguna SELALU didahulukan. Tanpa batas
+//    jumlah key. Key hanya disimpan di localStorage Chrome pengguna,
+//    dikirim lewat header langsung ke endpoint resmi providernya, tidak
+//    pernah ke server aplikasi, repo, log, atau URL. Error dijelaskan
 //    dalam bahasa Indonesia (lihat provider.ts).
-// 2. Tanpa key: MODE LOKAL — tanggapan aturan lokal di perangkat ini,
-//    berlabel jelas "bukan AI". Ia menolong dengan ilmu kurikulumnya,
-//    tapi tidak berpura-pura paham segalanya.
+// 2. Tanpa key (atau key mereka sedang gagal): AI BAWAAN aplikasi —
+//    permintaan pemilik 2026-12-21, "yang ga bisa masang api key tetep
+//    bisa pake ai". Browser hanya mengirim pertanyaan ke /api/saka di
+//    server Vercel aplikasi ini; key pemilik tinggal di environment
+//    server dan tidak pernah sampai ke browser (api/_saka-core.js:
+//    prompt Saka dikunci server, batas per IP/hari, model cepat).
+// 3. AI bawaan belum dipasang / tidak ada server / offline: MODE LOKAL —
+//    tanggapan aturan lokal di perangkat ini, berlabel jelas "bukan AI".
+//    Ia menolong dengan ilmu kurikulumnya, tapi tidak berpura-pura paham
+//    segalanya. Batas harian atau gangguan Google TIDAK disamarkan jadi
+//    mode lokal: pesannya ditampilkan apa adanya.
 import { maskKey } from "./gemini";
 import {
   PROVIDER_LABEL, detectProvider, extractProviderKey, generateWithProvider,
@@ -59,10 +67,61 @@ function kandidat(): StoredKey[] {
   const sisa = keys.filter((k) => k.id !== aktif?.id);
   return [...(aktif ? [aktif] : []), ...sisa.filter((k) => k.ok), ...sisa.filter((k) => !k.ok)];
 }
-export function modeSaka(): { ai: boolean; label: string } {
+export function modeSaka(): { ai: boolean; sumber: "key" | "bawaan" | "lokal"; label: string } {
   const k = kandidat().find((x) => x.model) ?? kandidat()[0];
-  if (k) return { ai: true, label: `AI milikmu: ${PROVIDER_LABEL[k.provider]}${k.model ? ` · ${k.model}` : ""}` };
-  return { ai: false, label: "Mode lokal — bukan AI" };
+  if (k) return { ai: true, sumber: "key", label: `AI milikmu: ${PROVIDER_LABEL[k.provider]}${k.model ? ` · ${k.model}` : ""}` };
+  if (bawaanAda === true) return { ai: true, sumber: "bawaan", label: "AI bawaan aplikasi" };
+  return { ai: false, sumber: "lokal", label: "Mode lokal — bukan AI" };
+}
+
+/* ---------------- AI bawaan aplikasi (/api/saka di Vercel) ----------------
+   Key pemilik tinggal di environment server; browser tidak pernah melihat
+   key apa pun. null = belum diketahui (layar menanyakannya sekali). */
+let bawaanAda: boolean | null = null;
+
+export async function cekAiBawaan(): Promise<boolean> {
+  if (bawaanAda !== null) return bawaanAda;
+  try {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), 5000);
+    const res = await fetch("/api/saka", { signal: c.signal, headers: { Accept: "application/json" } });
+    clearTimeout(t);
+    const data = (await res.json().catch(() => null)) as { bawaan?: boolean } | null;
+    bawaanAda = res.ok && data?.bawaan === true;
+  } catch {
+    bawaanAda = false; // offline / tidak ada server: mode lokal berlabel
+  }
+  return bawaanAda;
+}
+
+/**
+ * Tanya AI bawaan. null hanya bila jalurnya memang tidak ada (belum
+ * dipasang, tidak ada server, offline) — saat itu mode lokal jujur.
+ * Rem pengaman, kuota habis, dan gangguan Google dilempar sebagai pesan
+ * bahasa Indonesia dari server, tidak disamarkan jadi jawaban lokal.
+ */
+async function tanyaBawaan(args: AskArgs): Promise<{ reply: string } | null> {
+  let res: Response;
+  try {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), 32_000); // server sendiri tenggat 25 detik
+    try {
+      res = await fetch("/api/saka", {
+        method: "POST",
+        signal: c.signal,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ message: args.message, context: args.context, history: args.history.slice(-8) }),
+      });
+    } finally { clearTimeout(t); }
+  } catch {
+    return null;
+  }
+  const data = (await res.json().catch(() => null)) as { reply?: string; kode?: string; pesan?: string } | null;
+  if (!data) return null; // bukan server aplikasi (mis. halaman statis)
+  if (res.ok && data.reply) { bawaanAda = true; return { reply: data.reply }; }
+  if (data.kode === "belum_dipasang") { bawaanAda = false; return null; }
+  if (res.status === 404 || res.status === 405) return null;
+  throw new Error(data.pesan ?? "AI bawaan sedang tidak bisa menjawab. Coba lagi sebentar lagi.");
 }
 
 export async function tambahKey(raw: string): Promise<KeyInfo> {
@@ -121,7 +180,9 @@ export interface AskArgs {
 
 export async function askSaka(args: AskArgs): Promise<{ reply: string }> {
   const keys = kandidat();
-  if (!keys.length) return { reply: tanggapanLokal(args) };
+  // Tanpa key sendiri: AI bawaan aplikasi dulu; mode lokal hanya bila
+  // jalur itu memang belum ada. Key pengguna, bila ada, selalu nomor satu.
+  if (!keys.length) return (await tanyaBawaan(args)) ?? { reply: tanggapanLokal(args) };
   const riwayat = args.history.map((h) => `${h.role === "kamu" ? "Murid" : "Saka"}: ${h.text}`).join("\n");
   const prompt = [
     SISTEM, "",
@@ -161,8 +222,14 @@ export async function askSaka(args: AskArgs): Promise<{ reply: string }> {
       }
     }
   }
-  // Error provider sudah bahasa Indonesia (provider.ts/gemini.ts). Jangan
-  // diam-diam mengganti AI dengan mode lokal: pengguna harus tahu.
+  // Semua key pengguna gagal: AI bawaan jadi cadangan, tapi dikatakan
+  // terang-terangan — jangan diam-diam mengganti sumber jawaban. Bila AI
+  // bawaan juga tidak ada/gagal, error key mereka sendiri yang ditampilkan
+  // (sudah bahasa Indonesia, provider.ts/gemini.ts), bukan mode lokal.
+  const cadangan = await tanyaBawaan(args).catch(() => null);
+  if (cadangan) {
+    return { reply: `Catatan kecil: key-mu sedang gagal dihubungi, jadi ini jawaban AI bawaan aplikasi. Penyebab key-mu bisa dilihat di Profil > Otak Saka.\n\n${cadangan.reply}` };
+  }
   throw terakhir instanceof Error ? terakhir : new Error("Semua key-mu gagal dihubungi. Periksa internet, lalu tes key di Profil > Otak Saka.");
 }
 
