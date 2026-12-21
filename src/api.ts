@@ -25,7 +25,8 @@ export const FIELDS = {
 const STATE_KEY = "belajar-psikologi-state-v1";
 const THEME_PRICES: Record<string, number> = { ungu: 0, senja: 60, hutan: 60, bulan: 120 };
 
-interface Profile { name: string; character: "cowok" | "cewek"; coins: number; onboarded: boolean; theme: string; ownedThemes: string[] }
+interface Profile { name: string; character: "cowok" | "cewek"; coins: number; onboarded: boolean; theme: string; ownedThemes: string[]; dailyGoalMinutes: number }
+interface DailyTime { localDate: string; seconds: number; goalMinutes: number; rewarded: boolean }
 interface Completion { lessonId: string; bestScore: number; total: number; localDate: string }
 interface Exam { chapterId: string; bestScore: number; total: number; localDate: string }
 interface Journal { id: number; lessonId: string | null; emotion: string; intensity: number; text: string; localDate: string; createdAt: string }
@@ -33,12 +34,12 @@ interface Practice { localDate: string; lessonId: string }
 interface RecordRow { id: number; kind: string; refId: string; title: string; detail: string; score: number; total: number; localDate: string; createdAt: string }
 interface Store {
   profile: Profile; completions: Completion[]; exams: Exam[]; journal: Journal[];
-  practice: Practice[]; records: RecordRow[]; nextId: number;
+  practice: Practice[]; records: RecordRow[]; dailyTime: DailyTime[]; nextId: number;
 }
 
 const awal = (): Store => ({
-  profile: { name: "", character: "cowok", coins: 0, onboarded: false, theme: "ungu", ownedThemes: ["ungu"] },
-  completions: [], exams: [], journal: [], practice: [], records: [], nextId: 1,
+  profile: { name: "", character: "cowok", coins: 0, onboarded: false, theme: "ungu", ownedThemes: ["ungu"], dailyGoalMinutes: 30 },
+  completions: [], exams: [], journal: [], practice: [], records: [], dailyTime: [], nextId: 1,
 });
 
 let cache: Store | null = null;
@@ -66,6 +67,7 @@ export const api = {
     const s = muat();
     return {
       profile: { ...s.profile, ownedThemes: [...s.profile.ownedThemes] },
+      dailyTime: s.dailyTime.map((d) => ({ localDate: d.localDate, seconds: d.seconds, goalMinutes: d.goalMinutes })),
       completions: s.completions.map((c) => ({ ...c })),
       exams: s.exams.map((e) => ({ ...e })),
       journal: [...s.journal].sort((a, b) => b.id - a.id).slice(0, 200).map((j) => ({ ...j })),
@@ -177,6 +179,32 @@ export const api = {
   async deleteRecord(args: { id: number }) {
     const s = muat();
     s.records = s.records.filter((r) => r.id !== args.id);
+    simpan();
+    return { ok: true };
+  },
+
+  // Target harian: aturan sama persis dengan server Muse. Waktu aktif
+  // dihitung UI (aplikasi terlihat di layar), bonus 15 koin sekali saat
+  // target hari itu pertama tercapai, tanpa hukuman bila belum.
+  async addStudyTime(args: { localDate: string; seconds: number }) {
+    const s = muat();
+    let row = s.dailyTime.find((d) => d.localDate === args.localDate);
+    if (!row) { row = { localDate: args.localDate, seconds: 0, goalMinutes: s.profile.dailyGoalMinutes, rewarded: false }; s.dailyTime.push(row); }
+    row.seconds = Math.min(86400, row.seconds + Math.max(0, Math.min(3600, Math.floor(args.seconds))));
+    row.goalMinutes = s.profile.dailyGoalMinutes; // target yang berlaku hari ini
+    const met = row.seconds >= row.goalMinutes * 60;
+    const coinsEarned = met && !row.rewarded ? 15 : 0;
+    if (met) row.rewarded = true;
+    tambahKoin(s, coinsEarned);
+    simpan();
+    return { seconds: row.seconds, goalMinutes: row.goalMinutes, met, coinsEarned };
+  },
+
+  async setDailyGoal(args: { minutes: number; localDate: string }) {
+    const s = muat();
+    s.profile.dailyGoalMinutes = Math.max(5, Math.min(180, Math.floor(args.minutes)));
+    const row = s.dailyTime.find((d) => d.localDate === args.localDate);
+    if (row) row.goalMinutes = s.profile.dailyGoalMinutes; // hari lama tidak ditulis ulang
     simpan();
     return { ok: true };
   },

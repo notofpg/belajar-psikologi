@@ -23,15 +23,89 @@ const THEMES = [
   { id: "bulan", name: "Malam Bulan", price: 120, bg: "linear-gradient(160deg,#3b4a8f,#191427)" },
 ] as const;
 
-function streakOf(s: State) {
-  const days = new Set([...s.completions, ...s.journal, ...s.practice, ...s.exams, ...s.records].map((r) => r.localDate));
-  let n = 0; const d = new Date();
-  if (!days.has(today())) d.setDate(d.getDate() - 1);
-  for (;;) {
-    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    if (!days.has(k)) break; n++; d.setDate(d.getDate() - 1);
-  }
-  return n;
+const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+// Streak dinyalakan TARGET HARIAN: hari terhitung bila waktu belajar aktif
+// hari itu mencapai target yang berlaku hari itu. Hari-hari sebelum fitur
+// target ada (sebelum catatan waktu pertama) tetap dihitung dari kegiatan
+// belajar lama, supaya streak yang sudah ada tidak dihapus. Hari ini yang
+// belum tercapai tidak memutus streak kemarin — apinya saja belum nyala.
+// Tidak ada hukuman, tidak ada liga, belajar tidak pernah dikunci.
+function streakInfo(s: State, secondsToday: number) {
+  const rows = new Map(s.dailyTime.map((d) => [d.localDate, d]));
+  const first = s.dailyTime.map((d) => d.localDate).sort()[0] ?? today();
+  const legacy = new Set([...s.completions, ...s.journal, ...s.practice, ...s.exams, ...s.records].map((r) => r.localDate));
+  const met = (k: string) => {
+    if (k === today()) return secondsToday >= s.profile.dailyGoalMinutes * 60;
+    const row = rows.get(k);
+    if (row) return row.seconds >= row.goalMinutes * 60;
+    return k < first && legacy.has(k);
+  };
+  const todayMet = met(today());
+  let streak = 0; const d = new Date();
+  if (!todayMet) d.setDate(d.getDate() - 1);
+  while (met(dateKey(d))) { streak++; d.setDate(d.getDate() - 1); }
+  return { streak, todayMet, met };
+}
+
+// Waktu belajar aktif, dihitung jujur dan ringan: hanya saat aplikasi
+// terbuka di layar (tab terlihat), berhenti saat pindah aplikasi, layar
+// mati, atau diam total lebih dari 15 menit. Detiknya dikirim berkala
+// (tiap ~20 detik dan saat aplikasi disembunyikan), bukan tiap detik.
+function useStudyTime(s: State | undefined) {
+  const [live, setLive] = useState<{ date: string; base: number; session: number } | null>(null);
+  const [bonus, setBonus] = useState(0);
+  const pending = useRef<{ date: string; n: number }>({ date: today(), n: 0 });
+  const lastActive = useRef(Date.now());
+  const enabled = !!s?.profile.onboarded;
+
+  const flush = () => {
+    const { date, n } = pending.current;
+    if (!n) return;
+    pending.current = { date: today(), n: 0 };
+    void api.addStudyTime({ localDate: date, seconds: n })
+      .then((r) => { if (r.coinsEarned) { setBonus(r.coinsEarned); pop("win"); } })
+      .catch(() => { if (pending.current.date === date) pending.current.n += n; });
+  };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+
+  useEffect(() => {
+    if (!s || !enabled) return;
+    if (!live || live.date !== today()) {
+      setLive({ date: today(), base: s.dailyTime.find((d) => d.localDate === today())?.seconds ?? 0, session: 0 });
+    }
+  }, [s, enabled, live]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const aktif = () => { lastActive.current = Date.now(); };
+    const sembunyi = () => { if (document.visibilityState === "hidden") flushRef.current(); else aktif(); };
+    const opts = { capture: true, passive: true } as const;
+    for (const e of ["pointerdown", "keydown", "touchstart", "scroll", "wheel"]) window.addEventListener(e, aktif, opts);
+    document.addEventListener("visibilitychange", sembunyi);
+    window.addEventListener("pagehide", flushRef.current);
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastActive.current > 15 * 60_000) return; // diam lama: tidak dihitung
+      if (pending.current.date !== today()) { flushRef.current(); setLive(null); return; } // lewat tengah malam
+      pending.current.n += 5;
+      setLive((v) => (v && v.date === today() ? { ...v, session: v.session + 5 } : v));
+      if (pending.current.n >= 20) flushRef.current();
+    }, 5000);
+    return () => {
+      clearInterval(t);
+      for (const e of ["pointerdown", "keydown", "touchstart", "scroll", "wheel"]) window.removeEventListener(e, aktif, opts);
+      document.removeEventListener("visibilitychange", sembunyi);
+      window.removeEventListener("pagehide", flushRef.current);
+      flushRef.current();
+    };
+  }, [enabled]);
+
+  return {
+    secondsToday: live && live.date === today() ? live.base + live.session : 0,
+    bonus, clearBonus: () => setBonus(0), flush: () => flushRef.current(),
+  };
 }
 function nextLesson(s: State) {
   const done = new Set(s.completions.map((c) => c.lessonId));
@@ -336,6 +410,126 @@ function ExamRunner({ ci, onClose }: { ci: number; onClose: () => void }) {
   );
 }
 
+function TargetCard({ goal, seconds, streak, todayMet, onOpen }: {
+  goal: number; seconds: number; streak: number; todayMet: boolean; onOpen: () => void;
+}) {
+  const menit = Math.floor(seconds / 60);
+  const sisa = Math.max(0, Math.ceil((goal * 60 - seconds) / 60));
+  return (
+    <section className="card flex items-center gap-2.5 px-3 py-2" aria-label="Target belajar harian"
+      style={todayMet ? { borderColor: "#ff9600", background: "var(--info-bg)" } : undefined}>
+      <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+        style={{ background: todayMet ? "linear-gradient(160deg,#ffb35c,#ff6b00)" : "var(--surface2)", color: todayMet ? "#fff" : "var(--dim)", boxShadow: todayMet ? "0 3px 0 #d15400" : "0 3px 0 var(--border)" }}>
+        <Icon n="flame" s={22} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-display text-[15px] font-extrabold leading-tight">
+          Target hari ini · {menit}/{goal} menit
+        </p>
+        <div className="my-1 h-3 overflow-hidden rounded-full" style={{ background: "var(--surface2)" }}
+          role="progressbar" aria-label="Kemajuan target harian" aria-valuenow={Math.min(menit, goal)} aria-valuemax={goal}>
+          <div className="h-full rounded-full transition-all duration-500"
+            style={{ width: `${Math.min(100, (seconds / (goal * 60)) * 100)}%`, background: todayMet ? "#ff9600" : "var(--accent)" }} />
+        </div>
+        <p className="text-xs font-extrabold leading-tight" style={{ color: todayMet ? "#d15400" : "var(--dim)" }}>
+          {todayMet ? `Streak nyala ${streak} hari! Sisanya bonus.` : `${sisa} menit lagi buat nyalain streak`}
+        </p>
+      </div>
+      <button className="btn btn-soft shrink-0 px-3 py-1.5 text-sm" onClick={() => { pop(); onOpen(); }}>Ubah</button>
+    </section>
+  );
+}
+
+function TargetModal({ s, seconds, streak, todayMet, met, onClose, onChanged }: {
+  s: State; seconds: number; streak: number; todayMet: boolean;
+  met: (k: string) => boolean; onClose: () => void; onChanged: () => void;
+}) {
+  const qc = useQueryClient();
+  const [msg, setMsg] = useState("");
+  const set = useMutation({
+    mutationFn: (minutes: number) => api.setDailyGoal({ minutes, localDate: today() }),
+    onSuccess: (_r, minutes) => {
+      setMsg(`Targetmu sekarang ${minutes} menit sehari, berlaku mulai hari ini.`);
+      qc.invalidateQueries({ queryKey: ["state"] }); onChanged();
+    },
+    onError: () => setMsg("Gagal menyimpan target, coba lagi sebentar lagi."),
+  });
+  const hari = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (6 - i));
+    const k = dateKey(d);
+    const row = s.dailyTime.find((r) => r.localDate === k);
+    return { k, label: d.toLocaleDateString("id-ID", { weekday: "short" }).slice(0, 2),
+      menit: Math.floor((k === today() ? seconds : row?.seconds ?? 0) / 60), nyala: met(k), ini: k === today() };
+  });
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto" style={{ background: "var(--bg)" }} role="dialog" aria-label="Target belajar harian">
+      <div className="pt-safe pb-safe mx-auto flex w-full max-w-xl flex-col gap-3 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <button aria-label="Tutup target harian" className="btn btn-soft flex h-10 w-10 items-center justify-center" onClick={onClose}><Icon n="x" s={18} /></button>
+          <h2 className="font-display text-2xl font-extrabold">Target harian</h2>
+        </div>
+        <Say src={saka} name="Saka" size={84}>
+          {todayMet
+            ? `Hari ini sudah ${Math.floor(seconds / 60)} menit dan streakmu nyala, ${streak} hari. Itu bukan motivasi, itu sistem — dan sistemmu jalan.`
+            : "Satu target kecil yang sama tiap hari mengalahkan semangat besar yang datang seminggu sekali. Capai targetnya, apinya nyala."}
+        </Say>
+        <section className="card px-4 py-3.5">
+          <h3 className="font-display text-lg font-extrabold">Berapa menit sehari?</h3>
+          <div className="mt-2 grid grid-cols-3 gap-2.5">
+            {[5, 10, 15, 30, 45, 60].map((m) => (
+              <button key={m} aria-pressed={s.profile.dailyGoalMinutes === m} disabled={set.isPending}
+                onClick={() => { pop(); set.mutate(m); }}
+                className="btn flex flex-col items-center py-2.5"
+                style={s.profile.dailyGoalMinutes === m
+                  ? { background: "var(--accent)", color: "#fff", boxShadow: "0 4px 0 var(--accent-dark)" }
+                  : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)" }}>
+                <span className="font-display text-xl font-extrabold leading-none">{m}</span>
+                <span className="text-[11px] font-black opacity-85">menit{m === 30 ? " · bawaan" : ""}</span>
+              </button>
+            ))}
+          </div>
+          {msg && <p className="mt-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-bold" role="status" style={{ background: "var(--info-bg)", color: "var(--info-text)" }}>{msg}</p>}
+          <p className="mt-2.5 text-[13px] font-semibold leading-relaxed" style={{ color: "var(--dim)" }}>
+            Target yang terlalu besar cuma bikin api sering mati. Pilih yang sanggup kamu lakukan bahkan di hari paling capek — naikkan nanti kalau sudah terasa ringan.
+          </p>
+        </section>
+        <section className="card px-4 py-3.5">
+          <h3 className="font-display text-lg font-extrabold">7 hari terakhir</h3>
+          <div className="mt-2 grid grid-cols-7 gap-1.5">
+            {hari.map((h) => (
+              <div key={h.k} className="flex flex-col items-center gap-1">
+                <span className="text-[11px] font-black" style={{ color: "var(--dim)" }}>{h.label}</span>
+                <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full"
+                  style={h.nyala
+                    ? { background: "linear-gradient(160deg,#ffb35c,#ff6b00)", color: "#fff" }
+                    : { background: "var(--surface2)", color: "var(--dim)", outline: h.ini ? "2px dashed var(--accent)" : undefined, outlineOffset: 2 }}>
+                  <Icon n="flame" s={20} />
+                </span>
+                <span className="text-[11px] font-black" style={{ color: h.nyala ? "#d15400" : "var(--dim)" }}>{h.menit ? `${h.menit}m` : "—"}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-center font-display font-extrabold">
+            Streak sekarang {streak} hari{todayMet ? " · api hari ini nyala" : " · api hari ini belum nyala"}
+          </p>
+        </section>
+        <section className="card px-4 py-3.5 text-[13px] font-semibold leading-relaxed">
+          <h3 className="font-display text-lg font-extrabold">Cara waktunya dihitung</h3>
+          <p className="mt-1">
+            Jujur saja: waktu jalan hanya saat aplikasi ini terbuka di layar — pelajaran, video, kuliah, jurnal, semuanya terhitung.
+            Pindah aplikasi, layar mati, atau diam total lebih dari 15 menit, hitungannya berhenti sendiri. Jadi apinya tidak bisa dinyalakan dengan meninggalkan HP menyala.
+          </p>
+          <p className="mt-2">
+            Target tercapai memberi bonus 15 koin sekali sehari. Belum tercapai? <b>Tidak ada hukuman</b> — tidak ada hati yang hilang,
+            tidak ada yang dikunci, tidak ada liga. Besok apinya menunggu dinyalakan lagi, itu saja.
+          </p>
+        </section>
+        <button className="btn btn-main w-full py-3.5 text-lg" onClick={onClose}>LANJUT BELAJAR</button>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
@@ -344,6 +538,8 @@ export function App() {
   const [exam, setExam] = useState<number | null>(null);
   const [breathing, setBreathing] = useState(false);
   const [ytBab, setYtBab] = useState<string | null>(null);
+  const [targetOpen, setTargetOpen] = useState(false);
+  const waktu = useStudyTime(q.data);
   useSyncExternalStore(onMusicChange, () => `${musicOn}-${soundOn}`);
 
   if (q.isPending) return (
@@ -365,7 +561,7 @@ export function App() {
 
   const next = nextLesson(s);
   const done = new Set(s.completions.map((c) => c.lessonId));
-  const streak = streakOf(s);
+  const { streak, todayMet, met } = streakInfo(s, waktu.secondsToday);
   const theme = THEMES.find((t) => t.id === s.profile.theme) ?? THEMES[0];
   const kamu = s.profile.character === "cewek" ? kamuCewek : kamuCowok;
   const line = SAKA_LINES[new Date().getDate() % SAKA_LINES.length];
@@ -375,9 +571,11 @@ export function App() {
     <div className="mx-auto flex h-dvh-safe w-full max-w-xl flex-col" style={{ background: "var(--bg)" }}>
       <header className="pt-safe flex items-center gap-2 px-4 pb-1.5 pt-2.5">
         <span className="flex items-center gap-1.5 font-display text-lg font-extrabold" aria-label={`${s.profile.coins} koin`}><Coin />{s.profile.coins}</span>
-        <span className="ml-2 flex items-center gap-1 font-display text-lg font-extrabold" style={{ color: streak ? "#ff9600" : "var(--dim)" }} aria-label={`Runtutan ${streak} hari`}>
+        <button className="ml-1 flex items-center gap-1 rounded-full px-1.5 font-display text-lg font-extrabold" style={{ color: todayMet ? "#ff9600" : "var(--dim)" }}
+          aria-label={`Streak ${streak} hari, api hari ini ${todayMet ? "nyala" : "belum nyala"}. Buka target harian`}
+          onClick={() => { pop(); setTargetOpen(true); }}>
           <Icon n="flame" s={20} />{streak}
-        </span>
+        </button>
         <span className="flex-1" />
         <button aria-label={musicOn ? "Matikan musik latar" : "Nyalakan musik latar"} aria-pressed={musicOn}
           className="btn btn-soft flex h-10 items-center gap-1.5 px-3 text-sm"
@@ -389,13 +587,13 @@ export function App() {
 
       <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
         {tab === "beranda" && (
-          <div className="flex min-h-full flex-col gap-2">
-            <section className="relative overflow-hidden rounded-3xl px-4 pb-2.5 pt-2.5 text-white" style={{ background: theme.bg }}>
+          <div className="flex min-h-full flex-col gap-1.5">
+            <section className="relative overflow-hidden rounded-3xl px-4 py-2 text-white" style={{ background: theme.bg }}>
               <div className="flex items-center gap-3">
-                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[68px] w-[68px] shrink-0 object-contain" />
+                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[52px] w-[52px] shrink-0 object-contain" />
                 <div className="min-w-0">
                   <p className="font-display text-xs font-extrabold opacity-85">Saka · guru psikologimu</p>
-                  <p className="font-display text-[15px] font-extrabold leading-snug">{s.profile.name ? `Halo, ${s.profile.name}. ` : ""}{line}</p>
+                  <p className="font-display text-[14px] font-extrabold leading-snug">{s.profile.name ? `Halo, ${s.profile.name}. ` : ""}{line}</p>
                 </div>
               </div>
               <div className="mt-1 flex items-center gap-2 text-xs font-extrabold">
@@ -406,16 +604,19 @@ export function App() {
               </div>
             </section>
 
+            <TargetCard goal={s.profile.dailyGoalMinutes} seconds={waktu.secondsToday}
+              streak={streak} todayMet={todayMet} onOpen={() => setTargetOpen(true)} />
+
             {next ? (
-              <section className="card px-4 py-3">
+              <section className="card px-4 py-2.5">
                 <p className="text-xs font-black uppercase tracking-wide" style={{ color: CHAPTERS[next.ci]?.dark }}>
                   {CHAPTERS[next.ci]?.semester} · {CHAPTERS[next.ci]?.title}
                 </p>
-                <h1 className="mt-0.5 font-display text-[22px] font-extrabold leading-tight">{CHAPTERS[next.ci]?.lessons[next.li]?.t}</h1>
+                <h1 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight">{CHAPTERS[next.ci]?.lessons[next.li]?.t}</h1>
                 <p className="mt-0.5 text-[13px] font-semibold" style={{ color: "var(--dim)" }}>
                   Pelajaran {next.li + 1}/{CHAPTERS[next.ci]?.lessons.length} · latihan 5 menit · jurnal 1 menit
                 </p>
-                <button className="btn btn-main mt-2.5 w-full py-3 text-lg" onClick={() => { pop(); setOpen(next); }}>
+                <button className="btn btn-main mt-2 w-full py-2.5 text-lg" onClick={() => { pop(); setOpen(next); }}>
                   {s.completions.length ? "LANJUT MAIN" : "MULAI BELAJAR"}
                 </button>
               </section>
@@ -438,17 +639,17 @@ export function App() {
                 <span className="text-xs font-bold" style={{ color: "var(--dim)" }}>{s.journal.some((j) => j.localDate === today()) ? "Hari ini sudah menulis" : "Satu menit, jujur saja"}</span>
               </button>
             </div>
-            <button className="btn flex w-full items-center gap-3 px-4 py-2 text-left text-white"
+            <button className="btn flex w-full items-center gap-3 px-4 py-1.5 text-left text-white"
               style={{ background: "linear-gradient(120deg,#6d4bc4,#9069e0)", boxShadow: "0 4px 0 #4a2f8f" }}
               onClick={() => { pop(); setTab("kuliah"); }}>
               <Icon n="grad" s={30} />
               <span className="min-w-0 flex-1">
                 <span className="block font-display text-[17px] font-extrabold leading-tight">Ruang Kuliah Lengkap</span>
-                <span className="text-xs font-bold opacity-90">{CHAPTERS.length} bab · {TOTAL_LESSONS} pelajaran · video Saka & YouTube</span>
+                <span className="whitespace-nowrap text-[11px] font-bold opacity-90">{CHAPTERS.length} bab · {TOTAL_LESSONS} pelajaran · video Saka & YouTube</span>
               </span>
               <span aria-hidden className="font-display text-2xl font-extrabold">›</span>
             </button>
-            <p className="flex items-center justify-center gap-2 text-center text-xs font-extrabold" style={{ color: practicedToday ? "var(--green-dark)" : "var(--dim)" }}>
+            <p className="flex items-center justify-center gap-2 text-center text-[11px] font-extrabold" style={{ color: practicedToday ? "var(--green-dark)" : "var(--dim)" }}>
               {practicedToday ? <><Icon n="check" s={17} /> Latihan nyata hari ini sudah dilakukan</> : "Latihan nyata hari ini ada di pelajaran berikutnya"}
             </p>
           </div>
@@ -484,6 +685,29 @@ export function App() {
         </div>
       )}
       {exam !== null && <ExamRunner ci={exam} onClose={() => setExam(null)} />}
+      {targetOpen && (
+        <TargetModal s={s} seconds={waktu.secondsToday} streak={streak} todayMet={todayMet} met={met}
+          onClose={() => setTargetOpen(false)} onChanged={() => waktu.flush()} />
+      )}
+      {waktu.bonus > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-6" style={{ background: "rgba(25,20,39,.55)" }} role="dialog" aria-label="Target harian tercapai">
+          <div className="card flex w-full max-w-sm flex-col items-center gap-2 px-5 py-5 text-center">
+            <span aria-hidden className="celebrate flex h-20 w-20 items-center justify-center rounded-full text-white"
+              style={{ background: "linear-gradient(160deg,#ffb35c,#ff6b00)", boxShadow: "0 5px 0 #d15400" }}>
+              <Icon n="flame" s={46} />
+            </span>
+            <h2 className="font-display text-3xl font-extrabold leading-tight">Target tercapai!</h2>
+            <p className="font-semibold" style={{ color: "var(--dim)" }}>
+              {s.profile.dailyGoalMinutes} menit hari ini selesai, streakmu nyala {streak} hari.
+              Bukan karena semangat — karena kamu datang lagi. Itu seluruh rahasianya.
+            </p>
+            <div className="mt-1 flex items-center gap-2 font-display text-xl font-extrabold"><Coin s={26} /> +{waktu.bonus} koin</div>
+            <button className="btn btn-main mt-2 w-full py-3.5 text-lg" onClick={() => { waktu.clearBonus(); qc.invalidateQueries({ queryKey: ["state"] }); }}>
+              LANJUT
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

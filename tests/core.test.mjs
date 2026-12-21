@@ -168,3 +168,23 @@ test("perpustakaan YouTube pilihan: terverifikasi, lengkap, terhubung bab", () =
   const lama = ["pengantar","otak","kognitif","emosi","kepribadian","perkembangan","sosial","abnormal","konseling","positif","kebiasaan","stoik","riset","sistem"];
   for (const id of lama) assert.ok(CHAPTERS.some((c) => c.id === id), `id bab lama ${id} tetap ada, progres aman`);
 });
+
+test("target harian 30 menit menyalakan streak: bonus sekali, target bisa diubah, hari lama utuh", async () => {
+  await api.resetAll({});
+  let s = await api.getState({});
+  assert.equal(s.profile.dailyGoalMinutes, 30, "bawaan 30 menit");
+  let r = await api.addStudyTime({ localDate: "2026-12-21", seconds: 1200 });
+  assert.deepEqual([r.seconds, r.met, r.coinsEarned], [1200, false, 0], "20 menit belum nyala, tanpa hukuman");
+  r = await api.addStudyTime({ localDate: "2026-12-21", seconds: 600 });
+  assert.deepEqual([r.seconds, r.met, r.coinsEarned], [1800, true, 15], "30 menit: nyala + bonus");
+  r = await api.addStudyTime({ localDate: "2026-12-21", seconds: 600 });
+  assert.equal(r.coinsEarned, 0, "bonus tidak bisa di-farming");
+  await api.setDailyGoal({ minutes: 10, localDate: "2026-12-22" });
+  s = await api.getState({});
+  assert.equal(s.profile.dailyGoalMinutes, 10);
+  assert.equal(s.dailyTime.find((d) => d.localDate === "2026-12-21").goalMinutes, 30, "hari lama tidak ditulis ulang");
+  r = await api.addStudyTime({ localDate: "2026-12-22", seconds: 600 });
+  assert.deepEqual([r.met, r.coinsEarned], [true, 15], "target baru 10 menit berlaku");
+  assert.equal((await api.getState({})).profile.coins, 30);
+  await api.resetAll({});
+});
