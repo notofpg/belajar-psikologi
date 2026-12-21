@@ -312,3 +312,44 @@ test("key yang sudah terpasang tapi tes lamanya gagal sembuh sendiri saat ditany
   assert.ok(tersimpan.model, "model yang terbukti disimpan");
   store.delete("belajar-psikologi-ai-keys-v1");
 });
+
+test("materi dibacakan suara AI alami dengan key pengguna; soal dan pilihan TIDAK bersuara", async () => {
+  const { suaraAI, rankTtsModels, pcmKeWav } = await import("../src/suara-ai.ts");
+  assert.equal(rankTtsModels(["gemini-2.5-pro-preview-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash"])[0],
+    "gemini-3.8-flash-lite-tts", "TTS ringan/gratis dulu, pro belakangan");
+  assert.equal((await pcmKeWav(new Uint8Array(480), 24000).arrayBuffer()).byteLength, 524, "PCM dibungkus WAV");
+  assert.equal(await suaraAI("materi apa pun"), null, "tanpa key: null, UI pakai suara perangkat berlabel");
+
+  store.set("belajar-psikologi-ai-keys-v1", JSON.stringify([{
+    id: 1, key: "AQ." + "UjiPalsu".repeat(6), provider: "gemini", model: "gemini-4-hydrogen", models: ["gemini-4-hydrogen"],
+    ok: true, aktif: true, title: "Terhubung", testedAt: "",
+  }]));
+  const pcm = Buffer.from(new Uint8Array(2400)).toString("base64");
+  const panggilan = pasangFetch((url) => {
+    if (url.includes("/models?")) return jsonRes(200, { models: [
+      { name: "models/gemini-3.8-flash-lite-tts", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-4-hydrogen", supportedGenerationMethods: ["generateContent"] },
+    ] });
+    return jsonRes(200, { candidates: [{ content: { parts: [{ inlineData: { data: pcm, mimeType: "audio/L16;codec=pcm;rate=24000" } }] } }] });
+  });
+  const r = await suaraAI("Emosi itu gelombang badan.");
+  assert.match(r.sumber, /Suara AI Saka \(Gemini/);
+  assert.equal(r.audio.type, "audio/wav");
+  const gen = panggilan.find((c) => c.url.includes("generateContent"));
+  assert.match(gen.url, /flash-lite-tts/);
+  assert.match(gen.init.body, /"responseModalities":\["AUDIO"\]/);
+  assert.equal(gen.init.headers.Authorization, undefined, "key AQ. tidak dikirim Bearer");
+  store.delete("belajar-psikologi-ai-keys-v1");
+
+  // Aturan user: suara hanya di materi, tidak pernah di soal/pilihan jawaban.
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.equal((app.match(/<Dengarkan /g) ?? []).length, 3, "penjelasan, diktat, studi kasus");
+  const quiz = app.slice(app.indexOf("function QuizStep"), app.indexOf("export function Runner"));
+  assert.doesNotMatch(quiz, /Dengarkan|speechSynthesis|suaraAI/, "soal dan pilihan jawaban tanpa suara");
+  const ujian = app.slice(app.indexOf("function ExamRunner"), app.indexOf("function TargetCard"));
+  assert.doesNotMatch(ujian, /Dengarkan/, "ujian tanpa suara");
+  // Selesai tidak keluar: lanjut langsung beralur.
+  assert.match(app, /LANJUT LANGSUNG/);
+  assert.match(app, /onLanjut=\{\(\) => \{\s*\/\/ Beralur tanpa keluar/);
+  assert.doesNotMatch(app, /onClick=\{onClose\}>LANJUT KE LANGKAH BERIKUTNYA/, "tombol lanjut tidak boleh menutup");
+});

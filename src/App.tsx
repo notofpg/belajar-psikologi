@@ -7,6 +7,7 @@ import { api, FIELDS, type ApiResponse } from "./api";
 import { ALUR_BAB, CHAPTERS, SAKA_LINES, TOTAL_LESSONS, lessonId, type Chapter, type Lesson, type Quiz } from "./curriculum";
 import { KuliahTab, SakaBerpikir } from "./Kuliah";
 import { SakaSettings } from "./SakaSettings";
+import { Dengarkan } from "./suara";
 import { VideoKuliah } from "./VideoKuliah";
 import { DIKTAT } from "./diktat";
 import { TUJUAN } from "./kuliah-data";
@@ -129,6 +130,22 @@ function langkahBerikutnya(s: State): Langkah {
   const done = new Set(s.completions.map((c) => c.lessonId));
   const video = new Set(s.records.filter((r) => r.kind === "video").map((r) => r.refId));
   for (let ci = 0; ci < CHAPTERS.length; ci++) {
+    const c = CHAPTERS[ci]; if (!c) continue;
+    for (let li = 0; li < c.lessons.length; li++)
+      if (!done.has(lessonId(ci, li))) return { jenis: "pertemuan", ci, li };
+    if (!video.has(c.id)) return { jenis: "video", ci };
+    if (!s.exams.some((e) => e.chapterId === c.id)) return { jenis: "ujian", ci };
+  }
+  return { jenis: "tamat" };
+}
+/** Langkah belum selesai berikutnya mulai mata kuliah ci, dengan satu
+ *  pertemuan yang baru saja selesai dianggap tuntas (data mungkin belum
+ *  segar). Yang sudah selesai benar-benar dilewati, bukan diulang. */
+function langkahDari(s: State, ciMulai: number, baruSelesai?: string): Langkah {
+  const done = new Set(s.completions.map((c) => c.lessonId));
+  if (baruSelesai) done.add(baruSelesai);
+  const video = new Set(s.records.filter((r) => r.kind === "video").map((r) => r.refId));
+  for (let ci = ciMulai; ci < CHAPTERS.length; ci++) {
     const c = CHAPTERS[ci]; if (!c) continue;
     for (let li = 0; li < c.lessons.length; li++)
       if (!done.has(lessonId(ci, li))) return { jenis: "pertemuan", ci, li };
@@ -307,7 +324,7 @@ function JournalForm({ prompt, onSave, saving }: { prompt: string; onSave: (e: s
 // penjelasan kuliah -> pendalaman diktat -> studi kasus -> diskusi ->
 // satu cek paham -> selesai. Napas, jurnal, dan praktek adalah pilihan
 // di layar terakhir; tidak ada yang menghalangi materi.
-function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; character: string; onClose: () => void }) {
+function LessonRunner({ ci, li, character, onClose, onLanjut }: { ci: number; li: number; character: string; onClose: () => void; onLanjut: () => void }) {
   const chapter = CHAPTERS[ci] as Chapter;
   const lesson = chapter.lessons[li] as Lesson;
   const id = lessonId(ci, li);
@@ -357,6 +374,7 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
             <h2 className="mt-1.5 font-display text-2xl font-extrabold leading-tight">{lesson.t}</h2>
             {li === 0 && ALUR_BAB[chapter.id] && <p className="mt-1 text-[13px] font-bold leading-snug" style={{ color: "var(--dim)" }}><b>Kenapa mata kuliah ini sekarang:</b> {ALUR_BAB[chapter.id]}</p>}
           </div>
+          <Dengarkan teks={`${lesson.t}. ${lesson.materi.join(" ")}`} />
           <Say src={saka} name="Saka" size={68}>{lesson.materi[0]}</Say>
           <div className="card px-4 py-3.5 text-[15px] font-semibold leading-relaxed">{lesson.materi[1]}</div>
           <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>{artiLabel}</p>
@@ -365,11 +383,13 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
         <div className="flex flex-col gap-3">
           <p className="text-xs font-black uppercase tracking-wide" style={{ color: chapter.dark }}>Diktat {chapter.title} · bagian {li + 1} dari 4</p>
           <h2 className="font-display text-[22px] font-extrabold leading-tight">{diktat?.[0] ?? lesson.t}</h2>
+          {diktat && <Dengarkan teks={`${diktat[0]}. ${diktat[1]}`} label="Dengarkan diktat ini" />}
           <div className="card px-4 py-4 text-[15.5px] font-semibold leading-[1.75]">{diktat?.[1]}</div>
           <Say src={kamu} name="Kamu" size={56}>Oke, itu ilmunya. Di hidup nyata bentuknya bagaimana?</Say>
         </div>) },
       { langkah: "Studi kasus", canNext: true, nextLabel: "DISKUSI", node: (
         <div className="flex flex-col gap-3">
+          <Dengarkan teks={`Studi kasus. ${lesson.cerita} Pembahasan dosen. ${lesson.jawab}`} label="Dengarkan kasus ini" />
           <Say src={nara} name="Nara" size={72}>{lesson.cerita}</Say>
           <p className="font-display text-sm font-extrabold" style={{ color: "var(--dim)" }}>Pembahasan dosen</p>
           <Say src={saka} name="Saka" size={72}>{lesson.jawab}</Say>
@@ -424,18 +444,23 @@ function LessonRunner({ ci, li, character, onClose }: { ci: number; li: number; 
           {pilihan === "jurnal" && (journalDone
             ? <Say src={sakaTenang} name="Saka" size={60}>Tersimpan. Yang keluar dari kepala ke kata-kata biasanya mengecil.</Say>
             : <JournalForm prompt={lesson.jurnal} saving={saveJournal.isPending} onSave={(e, i, t) => saveJournal.mutate({ e, i, t })} />)}
-          <button className="btn btn-main w-full py-3 text-lg" onClick={onClose}>LANJUT KE LANGKAH BERIKUTNYA</button>
+          {/* Selesai TIDAK keluar (keluhan user: harus pencet lagi, capek).
+              Tombol utama membuka langkah berikutnya beralur saat itu juga. */}
+          <button className="btn btn-main w-full py-3 text-lg" onClick={() => { pop("tap"); onLanjut(); }}>LANJUT LANGSUNG ›</button>
+          <p className="-mt-1 text-center text-xs font-bold" style={{ color: "var(--dim)" }}>Langsung ke: {berikutnya}</p>
+          <button className="btn btn-soft w-full py-2.5 text-sm" onClick={onClose}>Istirahat dulu</button>
         </div>) },
     ]} />
   );
 }
 
-function ExamRunner({ ci, onClose }: { ci: number; onClose: () => void }) {
+function ExamRunner({ ci, onClose, onLanjut }: { ci: number; onClose: () => void; onLanjut: (() => void) | null }) {
   const chapter = CHAPTERS[ci] as Chapter;
   const qc = useQueryClient();
   const questions = useMemo(() => shuffle(chapter.lessons.map((l) => l.kuis[0])), [chapter]); // satu soal per pertemuan; cek paham pertemuan memakai soal satunya
   const [answers, setAnswers] = useState<(boolean | null)[]>(() => questions.map(() => null));
   const [result, setResult] = useState<{ coins: number; passed: boolean } | null>(null);
+  const [ulang, setUlang] = useState(0);
   const score = answers.filter(Boolean).length;
   const record = useMutation({
     mutationFn: () => api.recordExam({ chapterId: chapter.id, score, total: questions.length, localDate: today() }),
@@ -443,7 +468,7 @@ function ExamRunner({ ci, onClose }: { ci: number; onClose: () => void }) {
     onError: () => setResult({ coins: 0, passed: score / questions.length >= 0.7 }),
   });
   return (
-    <Runner title={`Ujian mata kuliah · ${chapter.title}`} color={chapter.color} onClose={onClose} steps={[
+    <Runner key={ulang} title={`Ujian mata kuliah · ${chapter.title}`} color={chapter.color} onClose={onClose} steps={[
       { canNext: true, nextLabel: "MULAI UJIAN", node: (
         <div className="flex flex-col gap-4">
           <h2 className="font-display text-3xl font-extrabold">Ujian {chapter.title}</h2>
@@ -465,7 +490,20 @@ function ExamRunner({ ci, onClose }: { ci: number; onClose: () => void }) {
             {result?.passed ? `Lulus bab ${chapter.title}. Ilmu ini sekarang punyamu, bukan cuma pernah dibaca.` : "Belum 70%, dan itu data yang berguna: ulangi pelajarannya pelan-pelan, lalu coba lagi. Tidak ada yang dikunci."}
           </p>
           {result && result.coins > 0 && <div className="card flex items-center gap-2 px-5 py-3 font-display text-xl font-extrabold"><Coin s={26} /> +{result.coins} koin</div>}
-          <button className="btn btn-main mt-2 w-full max-w-sm py-3.5 text-lg" onClick={onClose}>SELESAI</button>
+          {result && !result.passed && (
+            <button className="btn btn-soft mt-2 w-full max-w-sm py-3 text-base" onClick={() => { setAnswers(questions.map(() => null)); setResult(null); setUlang((u) => u + 1); }}>
+              Ulangi ujian ini sekarang
+            </button>
+          )}
+          {onLanjut ? (
+            <>
+              <button className="btn btn-main mt-2 w-full max-w-sm py-3.5 text-lg" onClick={() => { pop("tap"); onLanjut(); }}>LANJUT LANGSUNG ›</button>
+              <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>Langsung ke mata kuliah berikutnya: {CHAPTERS[ci + 1]?.title}</p>
+              <button className="btn btn-soft w-full max-w-sm py-2.5 text-sm" onClick={onClose}>Istirahat dulu</button>
+            </>
+          ) : (
+            <button className="btn btn-main mt-2 w-full max-w-sm py-3.5 text-lg" onClick={onClose}>SELESAI — JURUSANNYA TAMAT</button>
+          )}
         </div>) },
     ]} />
   );
@@ -787,7 +825,16 @@ export function App() {
           <button className="btn btn-main mt-2 px-8 py-3" onClick={() => setBreathing(false)}>SELESAI</button>
         </div>
       )}
-      {open && <LessonRunner ci={open.ci} li={open.li} character={s.profile.character} onClose={() => setOpen(null)} />}
+      {open && <LessonRunner key={`${open.ci}-${open.li}`} ci={open.ci} li={open.li} character={s.profile.character} onClose={() => setOpen(null)}
+        onLanjut={() => {
+          // Beralur tanpa keluar: langkah belum selesai berikutnya
+          // (pertemuan -> video -> ujian -> mata kuliah berikutnya).
+          const l = langkahDari(s, open.ci, lessonId(open.ci, open.li));
+          setOpen(null);
+          if (l.jenis === "pertemuan") setOpen({ ci: l.ci, li: l.li });
+          else if (l.jenis === "video") setVideoCi(l.ci);
+          else if (l.jenis === "ujian") setExam(l.ci);
+        }} />}
       {ytBab && (
         <div className="fixed inset-0 z-40 overflow-y-auto" style={{ background: "var(--bg)" }} role="dialog" aria-label="Video YouTube mata kuliah ini">
           <div className="pt-safe pb-safe mx-auto w-full max-w-xl px-4 md:max-w-3xl"><VideoYoutube babAwal={ytBab} onBack={() => setYtBab(null)} /></div>
@@ -807,7 +854,14 @@ export function App() {
           onExam={(ci) => { setKursus(null); setExam(ci); }}
           onYoutube={(bab) => { setKursus(null); setYtBab(bab); }} />
       )}
-      {exam !== null && <ExamRunner ci={exam} onClose={() => setExam(null)} />}
+      {exam !== null && <ExamRunner key={exam} ci={exam} onClose={() => setExam(null)}
+        onLanjut={exam + 1 < CHAPTERS.length ? () => {
+          const l = langkahDari(s, exam + 1);
+          setExam(null);
+          if (l.jenis === "pertemuan") setOpen({ ci: l.ci, li: l.li });
+          else if (l.jenis === "video") setVideoCi(l.ci);
+          else if (l.jenis === "ujian") setExam(l.ci);
+        } : null} />}
       {targetOpen && (
         <TargetModal s={s} seconds={waktu.secondsToday} streak={streak} todayMet={todayMet} met={met}
           onClose={() => setTargetOpen(false)} onChanged={() => waktu.flush()} />

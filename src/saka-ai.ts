@@ -231,3 +231,6 @@ export function tanggapanLokal(args: AskArgs): string {
   }
   return "Aku jawab jujur: aku sedang mode lokal, bukan AI, jadi pertanyaan itu di luar aturan yang kupunya dan aku tidak mau mengarang. Yang bisa kujawab dengan benar: emosi, marah, cemas, nafsu dan menunda keinginan, doomscrolling, kebiasaan dan dopamin, stoik dan dikotomi kendali, disiplin, tidur, iri, pikiran negatif, dan orang tua yang menua. Atau tempel API key milikmu di Profil > Otak Saka, lalu aku bisa menanggapi pertanyaan bebasmu dengan AI-mu sendiri. Sementara itu: apa satu hal kecil yang bisa kamu lakukan hari ini?";
 }
+
+/** Key terpasang untuk suara AI materi (suara-ai.ts); urutan sama dengan chat. */
+export const kandidatKey = () => kandidat();

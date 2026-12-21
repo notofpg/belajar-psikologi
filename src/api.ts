@@ -10,6 +10,8 @@
 // UI (App.tsx, Kuliah.tsx, VideoKuliah.tsx, LatihanVariasi.tsx) adalah file
 // asli Muse; hanya lapisan ini yang berbeda.
 import { askSaka } from "./saka-ai";
+// Suara AI alami membacakan materi dengan key pengguna (suara-ai.ts).
+export { suaraAI } from "./suara-ai";
 
 export type ApiResponse<T, K extends keyof T> = T[K] extends (...a: never[]) => Promise<infer R> ? R : never;
 export type ApiRequest<T, K extends keyof T> = T[K] extends (a: infer A) => unknown ? A : never;
