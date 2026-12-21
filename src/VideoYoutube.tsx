@@ -35,7 +35,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { CHAPTERS } from "./curriculum";
 import { musicOn, pop, setMusic } from "./music";
-import { sakaImg as saka } from "./characters-data";
+import { sakaImg as saka, sakaTenangImg as sakaTenang } from "./characters-data";
+import { RANGKUMAN_SAKA } from "./rangkuman-video";
 
 export interface VideoYT {
   id: string; judul: string; kanal: string; detik: number; bahasa: "Indonesia" | "Inggris";
@@ -203,6 +204,8 @@ export function KartuVideo({ v, aktif, onPutar, onTutup, ringkas }: { v: VideoYT
   const [jalan, setJalan] = useState(false);
   const [macet, setMacet] = useState(false);
   const [coba, setCoba] = useState(0); // naik = pemutar dimuat ulang dari nol
+  const [rangkuman, setRangkuman] = useState(false); // video Saka Bahasa Indonesia
+  const isiSaka = v.bahasa === "Inggris" ? RANGKUMAN_SAKA[v.id] : undefined;
   useEffect(() => {
     if (!aktif) { setJalan(false); setMacet(false); return; }
     setJalan(false); setMacet(false);
@@ -250,6 +253,18 @@ export function KartuVideo({ v, aktif, onPutar, onTutup, ringkas }: { v: VideoYT
       </div>
       <div className="flex flex-col gap-1.5 px-4 py-3">
         <h3 className={`font-display text-[17px] font-extrabold leading-tight ${ringkas ? "line-clamp-2 text-[15.5px]" : ""}`}>{v.judul}</h3>
+        {isiSaka && (
+          <button className="btn flex items-center gap-2.5 px-3 py-1.5 text-left text-white"
+            style={{ background: "var(--accent)", boxShadow: "0 3px 0 var(--accent-dark)" }}
+            aria-label={`Video Saka, rangkuman Bahasa Indonesia: ${isiSaka.judul}`}
+            onClick={() => { pop(); if (musicOn) void setMusic(false); onTutup(); setRangkuman(true); }}>
+            <img src={saka} alt="" className="h-8 w-8 shrink-0 object-contain" />
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block font-display text-[13.5px] font-extrabold">▶ Video Saka · Bahasa Indonesia</span>
+              <span className="block text-[11.5px] font-bold text-white/85">Aslinya Inggris, kujelaskan ±2 menit</span>
+            </span>
+          </button>
+        )}
         {!ringkas && <p className="text-xs font-black uppercase tracking-wide" style={{ color: "var(--accent-dark)" }}>{v.topik}{babJudul ? ` · Tonton sesudah bab: ${babJudul}` : ""}</p>}
         {aktif && (
           <div className="flex flex-wrap items-center gap-2">
@@ -275,7 +290,6 @@ export function KartuVideo({ v, aktif, onPutar, onTutup, ringkas }: { v: VideoYT
           {v.poin.map((p) => <li key={p} className="flex gap-2 text-sm font-semibold"><span aria-hidden style={{ color: "var(--green-dark)" }}>●</span>{p}</li>)}
         </ul>}
         {!ringkas && <p className="text-sm font-semibold" style={{ color: "var(--dim)" }}><b>Refleksi:</b> {v.refleksi}</p>}
-        {v.bahasa === "Inggris" && <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>Bahasa Inggris — subtitle kunyalakan sendiri; bila masih Inggris, ketuk tombol CC di pemutar lalu pilih Indonesia bila tersedia.</p>}
         <p className={`text-xs font-bold ${ringkas ? "hidden" : ""}`} style={{ color: "var(--dim)" }}>
           Video milik {v.kanal}, diputar di sini lewat pemutar resmi YouTube — kamu tidak perlu pindah aplikasi.{" "}
           <a className="underline" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
@@ -283,7 +297,124 @@ export function KartuVideo({ v, aktif, onPutar, onTutup, ringkas }: { v: VideoYT
           </a>{" "}hanya cadangan bila pemutar tidak jalan.
         </p>
       </div>
+      {rangkuman && isiSaka && <VideoSaka v={v} isi={isiSaka} onTutup={() => setRangkuman(false)} />}
     </article>
+  );
+}
+
+/** Video buatan Saka sendiri untuk satu video Inggris: papan bertahap,
+ *  narasi suara perangkat Bahasa Indonesia, subtitle besar. Satu layar HP.
+ *  Video aslinya tetap ada di belakangnya, tidak diganti. */
+function VideoSaka({ v, isi, onTutup }: { v: VideoYT; isi: NonNullable<(typeof RANGKUMAN_SAKA)[string]>; onTutup: () => void }) {
+  const qc = useQueryClient();
+  const [i, setI] = useState(0);
+  const [main, setMain] = useState(true); // dibuka dengan ketukan, langsung jalan
+  const [suara, setSuara] = useState(true);
+  const adegan = isi.adegan;
+  const a = adegan[Math.min(i, adegan.length - 1)] ?? adegan[0];
+  const adaSuara = typeof window !== "undefined" && "speechSynthesis" in window;
+  const berhenti = () => { try { window.speechSynthesis?.cancel(); } catch { /* tidak ada suara */ } };
+  const catat = useMutation({
+    mutationFn: () => api.addRecord({ kind: "video", refId: `saka-yt-${v.id}`, title: `Video Saka: ${isi.judul}`.slice(0, 160), detail: `Rangkuman Bahasa Indonesia dari ${v.judul} (${v.kanal})`.slice(0, 400), score: 1, total: 1, localDate: today() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["state"] }), onError: () => {},
+  });
+  const tercatat = useRef(false);
+  const iRef = useRef(i); iRef.current = i;
+  useEffect(() => () => berhenti(), []);
+  useEffect(() => {
+    if (i === adegan.length - 1 && !tercatat.current) { tercatat.current = true; catat.mutate(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i, adegan.length]);
+  useEffect(() => {
+    if (!main) return;
+    const ini = adegan[i]; if (!ini) return;
+    let hidup = true;
+    const next = () => {
+      if (!hidup) return; hidup = false;
+      if (iRef.current + 1 < adegan.length) setI(iRef.current + 1); else setMain(false);
+    };
+    const detik = Math.max(4, ini.t.split(/\s+/).filter(Boolean).length / 2.5 + 1);
+    const timer = window.setTimeout(next, (suara && adaSuara ? detik * 1.5 + 4 : detik) * 1000);
+    if (suara && adaSuara) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(ini.t);
+        u.lang = "id-ID";
+        const s = window.speechSynthesis.getVoices().find((x) => /^id/i.test(x.lang));
+        if (s) u.voice = s;
+        u.onend = next;
+        window.speechSynthesis.speak(u);
+      } catch { /* subtitle tetap jalan */ }
+    }
+    return () => { hidup = false; window.clearTimeout(timer); };
+  }, [main, i, suara, adegan, adaSuara]);
+  const ke = (n: number) => { berhenti(); setMain(false); setI(Math.max(0, Math.min(adegan.length - 1, n))); };
+  const tutup = () => { berhenti(); onTutup(); };
+  if (!a) return null;
+  return (
+    <div className="fixed inset-0 z-50" style={{ background: "var(--bg)" }} role="dialog" aria-label={`Video Saka: ${isi.judul}`}>
+      <div className="pt-safe pb-safe mx-auto flex h-full w-full max-w-xl flex-col gap-2 px-4 py-2 md:max-w-2xl">
+        <div className="flex items-center gap-2.5">
+          <button aria-label="Kembali ke videonya" className="btn btn-soft flex h-9 w-9 shrink-0 items-center justify-center font-display text-lg" onClick={tutup}>‹</button>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-black uppercase tracking-wide" style={{ color: "var(--accent-dark)" }}>Video Saka · Rangkuman Bahasa Indonesia</p>
+            <h2 className="font-display text-[19px] font-extrabold leading-tight">{isi.judul}</h2>
+          </div>
+        </div>
+        <p className="text-[12px] font-bold leading-snug" style={{ color: "var(--dim)" }}>
+          Video aslinya dari {v.kanal} tetap ada dan tetap bisa ditonton. Ini isinya dengan kata-kataku sendiri, bukan terjemahan kata per kata — tonton ini dulu, sesudahnya, atau ini saja.
+        </p>
+        <div className="flex min-h-0 flex-1 flex-col justify-center">
+          <section aria-label={`Rangkuman Saka ${isi.judul}`} className="overflow-hidden rounded-3xl text-white" style={{ background: "linear-gradient(165deg,#332a4d,#191427)" }}>
+            <div key={i} className="px-3.5 pt-3">
+              <div className="rounded-2xl border-4 px-3.5 py-2.5" style={{ background: "#22382f", borderColor: "#8a6a45" }}>
+                <p className="video-muncul font-display text-[16px] font-extrabold leading-tight text-[#ffe9a8]">{a.j}</p>
+                {a.p && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {a.p.map((x, n) => (
+                      <span key={x} className="video-muncul flex items-center gap-1.5" style={{ animationDelay: `${n * 0.4}s` }}>
+                        <span className="rounded-lg bg-white/12 px-2 py-0.5 font-display text-[13px] font-extrabold leading-tight">{x}</span>
+                        {n < (a.p?.length ?? 0) - 1 && <span aria-hidden className="panah-jalan font-extrabold text-[#ffe9a8]">→</span>}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="mt-2 flex items-start gap-2">
+                <img src={i === adegan.length - 1 ? sakaTenang : saka} alt="Saka"
+                  className={`h-14 w-14 shrink-0 object-contain ${main ? "saka-bicara" : ""}`} draggable={false} />
+                <p aria-live="polite" className="video-muncul min-h-[92px] min-w-0 flex-1 rounded-2xl bg-black/70 px-3.5 py-2.5 text-[15px] font-bold leading-snug">
+                  {a.t}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-center gap-1.5 px-3 pt-2" aria-hidden>
+              {adegan.map((x, n) => (
+                <span key={x.j} className="h-1.5 rounded-full" style={{ width: n === i ? 22 : 10, background: n <= i ? "#ffc800" : "rgba(255,255,255,.25)" }} />
+              ))}
+            </div>
+            <div className="flex items-center justify-center gap-2 px-3 pb-3 pt-2">
+              <button aria-label="Adegan sebelumnya" className="btn flex h-10 w-10 items-center justify-center bg-white/12 font-display" onClick={() => ke(i - 1)}>⏮</button>
+              <button aria-label={main ? "Jeda video Saka" : "Putar video Saka"}
+                className="btn flex h-12 w-12 items-center justify-center rounded-full font-display text-xl"
+                style={{ background: "#ffc800", color: "#332a4d", boxShadow: "0 4px 0 #e0a800" }}
+                onClick={() => { if (main) { setMain(false); berhenti(); } else { if (i === adegan.length - 1) setI(0); setMain(true); } }}>
+                {main ? "❚❚" : "▶"}
+              </button>
+              <button aria-label="Adegan berikutnya" className="btn flex h-10 w-10 items-center justify-center bg-white/12 font-display" onClick={() => ke(i + 1)}>⏭</button>
+              <span className="font-display text-xs font-extrabold opacity-80">{i + 1}/{adegan.length}</span>
+              <button aria-label={suara ? "Matikan narasi suara" : "Nyalakan narasi suara"} aria-pressed={suara}
+                className="btn h-10 bg-white/12 px-2.5 font-display text-[12.5px] font-extrabold"
+                onClick={() => { berhenti(); setSuara(!suara); }}>{suara ? "🔊" : "🔇"}</button>
+            </div>
+          </section>
+        </div>
+        <p className="text-[11.5px] font-bold leading-snug" style={{ color: "var(--dim)" }}>
+          Mau nonton aslinya juga? Subtitle kunyalakan sendiri; bila masih Inggris, ketuk CC di pemutar lalu pilih Indonesia bila tersedia. Narasi Saka suara perangkatmu, bisa dimatikan.
+        </p>
+        <button className="btn btn-main w-full py-3 text-[15px]" onClick={tutup}>KEMBALI KE VIDEONYA</button>
+      </div>
+    </div>
   );
 }
 
@@ -305,7 +436,7 @@ export function VideoYoutube({ onBack, babAwal }: { onBack: () => void; babAwal?
         <img src={saka} alt="Saka" className="h-16 w-16 shrink-0 object-contain" />
         <div className="bubble card mt-1 min-w-0 flex-1 px-4 py-3 text-[15px] font-semibold leading-snug">
           {VIDEO_YT.length} video kupilihkan dari guru-guru sungguhan di YouTube: <b>Satu Persen, TED, CrashCourse, Einzelgänger</b>.
-          Ini <b>video milik mereka</b>, tapi <b>diputar langsung di sini</b> lewat pemutar resmi YouTube — kamu <b>tidak perlu pindah ke aplikasi YouTube</b>. Ketuk <b>Tonton di sini</b>, videonya jalan di tempat itu juga. Baru dimuat saat diketuk, jadi tetap ringan. Butuh internet ya.
+          Ini <b>video milik mereka</b>, tapi <b>diputar langsung di sini</b> lewat pemutar resmi YouTube — kamu <b>tidak perlu pindah ke aplikasi YouTube</b>. Ketuk <b>Tonton di sini</b>, videonya jalan di tempat itu juga. Baru dimuat saat diketuk, jadi tetap ringan. Butuh internet ya. Yang <b>berbahasa Inggris</b> semuanya kubuatkan <b>video rangkumanku sendiri dalam Bahasa Indonesia</b> — tombol ungu di kartunya, jadi tidak bisa Inggris pun tetap bisa belajar.
         </div>
       </div>
       <div className="flex flex-wrap gap-2">

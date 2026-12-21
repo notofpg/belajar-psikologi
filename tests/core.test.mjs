@@ -22,6 +22,7 @@ const { detectProvider, extractProviderKey, providerDiagnostic } = await import(
 const { tanggapanLokal, modeSaka } = await import("../src/saka-ai.ts");
 const { api } = await import("../src/api.ts");
 const { VIDEO_YT } = await import("../src/VideoYoutube.tsx");
+const { RANGKUMAN_SAKA } = await import("../src/rangkuman-video.ts");
 
 test("kurikulum kuliah utuh: 36 bab, 144 pelajaran, semua berisi nyata", () => {
   assert.equal(CHAPTERS.length, 36);
@@ -159,6 +160,14 @@ test("perpustakaan YouTube pilihan: terverifikasi, lengkap, terhubung bab", () =
   assert.ok(VIDEO_YT.some((v) => v.bahasa === "Indonesia") && VIDEO_YT.some((v) => v.bahasa === "Inggris"));
   const punya = CHAPTERS.filter((c) => VIDEO_YT.some((v) => v.bab.includes(c.id)));
   assert.ok(punya.length >= 30, `langkah video tidak Saka semua: ${punya.length}/36 mata kuliah punya video sungguhan`);
+  // Tugas Saka (2026-12-21): TIAP video Inggris punya video rangkuman
+  // Bahasa Indonesia buatan Saka; video Indonesia tidak perlu.
+  for (const v of VIDEO_YT.filter((x) => x.bahasa === "Inggris")) {
+    const r = RANGKUMAN_SAKA[v.id];
+    assert.ok(r && r.judul.length > 8 && r.adegan.length >= 5, `${v.id}: rangkuman Saka ada`);
+    assert.ok(r.adegan.every((a) => a.j && a.t.split(/\s+/).length >= 12), `${v.id}: adegan berisi`);
+  }
+  assert.equal(Object.keys(RANGKUMAN_SAKA).length, VIDEO_YT.filter((x) => x.bahasa === "Inggris").length);
   const lama = ["pengantar","otak","kognitif","emosi","kepribadian","perkembangan","sosial","abnormal","konseling","positif","kebiasaan","stoik","riset","sistem"];
   for (const id of lama) assert.ok(CHAPTERS.some((c) => c.id === id), `id bab lama ${id} tetap ada, progres aman`);
 });
