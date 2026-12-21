@@ -649,8 +649,8 @@ export function App() {
 
       <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-2 [@media(max-height:740px)]:pb-1.5">
         {tab === "beranda" && (
-          <div className="grid min-h-full content-start gap-2 [@media(max-height:740px)]:gap-1.5 md:grid-cols-2 md:content-center md:gap-4 md:py-2">
-            <div className="flex flex-col gap-2 [@media(max-height:740px)]:gap-1.5 md:gap-3">
+          <div className="grid min-h-full grid-cols-[minmax(0,1fr)] content-start gap-2 [@media(max-height:740px)]:gap-1.5 [@media(max-height:540px)]:gap-1 md:grid-cols-2 md:content-center md:gap-4 md:py-2">
+            <div className="flex min-w-0 flex-col gap-2 [@media(max-height:740px)]:gap-1.5 [@media(max-height:540px)]:gap-1 md:gap-3">
             <section className="relative overflow-hidden rounded-3xl px-4 py-2 text-white [@media(max-height:740px)]:py-1.5" style={{ background: theme.bg }}>
               <div className="flex items-center gap-3">
                 <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[52px] w-[52px] shrink-0 object-contain [@media(max-height:740px)]:h-10 [@media(max-height:740px)]:w-10 md:h-24 md:w-24" />
@@ -670,7 +670,7 @@ export function App() {
             <TargetCard goal={s.profile.dailyGoalMinutes} seconds={waktu.secondsToday}
               streak={streak} todayMet={todayMet} onOpen={() => setTargetOpen(true)} />
             </div>
-            <div className="flex flex-col gap-2 [@media(max-height:740px)]:gap-1.5 md:gap-3">
+            <div className="flex min-w-0 flex-col gap-2 [@media(max-height:740px)]:gap-1.5 [@media(max-height:540px)]:gap-1 md:gap-3">
 
             {/* SATU PINTU: satu tombol, langkah berikutnya berurutan dari
                 nol sampai master. Bukan banyak menu yang harus dipilih. */}
@@ -691,7 +691,7 @@ export function App() {
                       ? "Empat pertemuan selesai. Sekarang video kuliahnya: papan, diagram, contoh nyata."
                       : "Penutup mata kuliah ini. Sesudahnya mata kuliah berikutnya terbuka di tombol yang sama."}
                 </p>
-                <button className="btn btn-main mt-2 w-full py-3 text-lg [@media(max-height:740px)]:mt-1.5 [@media(max-height:740px)]:py-2"
+                <button className="btn btn-main mt-2 w-full py-3 text-lg [@media(max-height:740px)]:mt-1.5 [@media(max-height:740px)]:py-2 [@media(max-height:540px)]:py-1.5"
                   onClick={() => { pop(); if (langkah.jenis === "pertemuan") setOpen({ ci: langkah.ci, li: langkah.li }); else if (langkah.jenis === "video") setVideoCi(langkah.ci); else setExam(langkah.ci); }}>
                   {s.completions.length || langkah.jenis !== "pertemuan" ? "LANJUT LANGKAH INI" : "MULAI KULIAH"}
                 </button>
@@ -748,21 +748,21 @@ export function App() {
         <div className="grid grid-cols-2 gap-2.5 px-4 pb-2 pt-1" aria-label="Pindah ke aplikasi belajar lain">
           <a href="https://belajar-bahasa-inggris-app.vercel.app" target="_blank" rel="noreferrer"
             aria-label="Pindah ke aplikasi Belajar Bahasa Inggris bareng Qori"
-            className="btn flex min-h-[56px] items-center gap-2 border-2 border-[#f3c48f] bg-[#fff7ec] px-2.5 py-1 text-left [@media(max-height:640px)]:min-h-[50px]"
+            className="btn flex min-h-[56px] min-w-0 items-center gap-1.5 overflow-hidden border-2 border-[#f3c48f] bg-[#fff7ec] px-2 py-1 text-left [@media(max-height:640px)]:min-h-[50px] sm:gap-2 sm:px-2.5"
             style={{ boxShadow: "0 3px 0 #f3c48f" }}>
-            <img src={qori} alt="Qori, maskot Belajar Bahasa Inggris" width={40} height={40} decoding="async" draggable={false} className="h-10 w-10 shrink-0 object-contain [@media(max-height:640px)]:h-9 [@media(max-height:640px)]:w-9" />
+            <img src={qori} alt="Qori, maskot Belajar Bahasa Inggris" width={40} height={40} decoding="async" draggable={false} className="h-8 w-8 shrink-0 object-contain min-[400px]:h-10 min-[400px]:w-10 [@media(max-height:640px)]:h-9 [@media(max-height:640px)]:w-9 [@media(max-width:399px)]:h-8 [@media(max-width:399px)]:w-8" />
             <span className="min-w-0">
-              <span className="block whitespace-nowrap font-display text-[14px] font-extrabold leading-tight text-[#8a4b00]">Bahasa Inggris</span>
+              <span className="block font-display text-[clamp(11.5px,3.5vw,14.5px)] font-extrabold leading-[1.12] text-[#8a4b00] sm:whitespace-nowrap">Bahasa Inggris</span>
               <span className="block text-[11.5px] font-bold leading-tight text-[#a06a2c]">bareng Qori ›</span>
             </span>
           </a>
           <a href="https://belajar-public-speaking-id.vercel.app" target="_blank" rel="noreferrer"
             aria-label="Pindah ke aplikasi Belajar Public Speaking bareng Bibo"
-            className="btn flex min-h-[56px] items-center gap-2 border-2 border-[#c7d2fe] bg-[#eef2ff] px-2.5 py-1 text-left [@media(max-height:640px)]:min-h-[50px]"
+            className="btn flex min-h-[56px] min-w-0 items-center gap-1.5 overflow-hidden border-2 border-[#c7d2fe] bg-[#eef2ff] px-2 py-1 text-left [@media(max-height:640px)]:min-h-[50px] sm:gap-2 sm:px-2.5"
             style={{ boxShadow: "0 3px 0 #c7d2fe" }}>
-            <img src={bibo} alt="Bibo, maskot Belajar Public Speaking" width={40} height={40} decoding="async" draggable={false} className="h-10 w-10 shrink-0 object-contain [@media(max-height:640px)]:h-9 [@media(max-height:640px)]:w-9" />
+            <img src={bibo} alt="Bibo, maskot Belajar Public Speaking" width={40} height={40} decoding="async" draggable={false} className="h-8 w-8 shrink-0 object-contain min-[400px]:h-10 min-[400px]:w-10 [@media(max-height:640px)]:h-9 [@media(max-height:640px)]:w-9 [@media(max-width:399px)]:h-8 [@media(max-width:399px)]:w-8" />
             <span className="min-w-0">
-              <span className="block whitespace-nowrap font-display text-[14px] font-extrabold leading-tight text-[#312e81]">Public Speaking</span>
+              <span className="block font-display text-[clamp(11.5px,3.5vw,14.5px)] font-extrabold leading-[1.12] text-[#312e81] sm:whitespace-nowrap">Public Speaking</span>
               <span className="block text-[11.5px] font-bold leading-tight text-[#4338ca]">bareng Bibo ›</span>
             </span>
           </a>
