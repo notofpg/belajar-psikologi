@@ -102,21 +102,30 @@ export async function cekAiBawaan(): Promise<boolean> {
  */
 async function tanyaBawaan(args: AskArgs): Promise<{ reply: string } | null> {
   let res: Response;
+  let data: { reply?: string; kode?: string; pesan?: string } | null;
+  const c = new AbortController();
+  // Batas waktu menutup pembacaan isi jawaban juga, bukan hanya header:
+  // dulu timer berhenti saat header datang dan jawaban bisa menggantung
+  // semenit lebih (keluhan 2026-12-22). Server tenggat 20 detik.
+  const t = setTimeout(() => c.abort(), 24_000);
   try {
-    const c = new AbortController();
-    const t = setTimeout(() => c.abort(), 32_000); // server sendiri tenggat 25 detik
-    try {
-      res = await fetch("/api/saka", {
-        method: "POST",
-        signal: c.signal,
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ message: args.message, context: args.context, history: args.history.slice(-8) }),
-      });
-    } finally { clearTimeout(t); }
-  } catch {
-    return null;
-  }
-  const data = (await res.json().catch(() => null)) as { reply?: string; kode?: string; pesan?: string } | null;
+    res = await fetch("/api/saka", {
+      method: "POST",
+      signal: c.signal,
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        message: args.message, context: args.context,
+        history: args.history.slice(-4).map((h) => ({ role: h.role, text: h.text.slice(0, 400) })),
+      }),
+    });
+    data = (await res.json().catch(() => null)) as typeof data;
+  } catch (e) {
+    // Lama sekali itu BUKAN mode lokal: katakan apa adanya, jangan
+    // diam-diam mengganti AI dengan aturan lokal.
+    if ((e as { name?: string })?.name === "AbortError")
+      throw new Error("AI bawaan lama sekali menjawab, jadi berhenti menunggu. Coba tanya lagi sebentar lagi — biasanya jauh lebih cepat.");
+    return null; // offline / tidak ada server
+  } finally { clearTimeout(t); }
   if (!data) return null; // bukan server aplikasi (mis. halaman statis)
   if (res.ok && data.reply) { bawaanAda = true; return { reply: data.reply }; }
   if (data.kode === "belum_dipasang") { bawaanAda = false; return null; }
@@ -165,8 +174,8 @@ export function hapusKey(id: number) {
 const SISTEM = [
   "Kamu Saka, serigala guru psikologi yang ramah, tenang, dan jujur di aplikasi Belajar Psikologi.",
   "Muridmu orang Indonesia yang belajar dari dasar untuk mengontrol emosi dan mengendalikan nafsu/keinginan (termasuk doomscrolling).",
-  "Jawab dalam bahasa Indonesia sederhana, hangat, tidak menggurui, maksimal sekitar 180 kata. Pakai contoh hidup nyata.",
-  "Bedakan dengan jujur: fakta ilmiah, teori, filsafat stoik, keterampilan. Jangan mengarang statistik, nama riset, atau kutipan.",
+  "Jawab maksimal 110 kata dalam bahasa Indonesia sederhana, hangat, tidak menggurui: langsung ke inti jawaban, lalu satu contoh hidup nyata atau satu langkah kecil. Tanpa judul dan tanpa daftar poin panjang.",
+  "Ringkas bukan asal: isinya harus benar. Kalau tidak yakin, katakan tidak yakin. Bedakan dengan jujur bila relevan: fakta ilmiah, teori, filsafat stoik, keterampilan — cukup sebut labelnya sekali. Jangan mengarang statistik, nama riset, atau kutipan.",
   "Kamu guru, BUKAN psikolog klinis: jangan mendiagnosis, jangan memberi label gangguan, jangan menyarankan obat. Kalau murid menunjukkan kesedihan berat, keputusasaan, atau pikiran menyakiti diri, tanggapi dengan empati, dorong cerita ke orang yang dipercaya hari ini, dan sebut layanan SEJIWA Kemenkes 119 tekan 8 atau darurat 112.",
   "Akhiri sering dengan satu langkah kecil yang bisa dilakukan hari ini atau satu pertanyaan balik yang membuat murid berpikir.",
   "Jangan memakai bahasa Inggris kecuali istilah yang lalu dijelaskan. Jangan menyebut dirimu AI atau model.",
@@ -183,7 +192,7 @@ export async function askSaka(args: AskArgs): Promise<{ reply: string }> {
   // Tanpa key sendiri: AI bawaan aplikasi dulu; mode lokal hanya bila
   // jalur itu memang belum ada. Key pengguna, bila ada, selalu nomor satu.
   if (!keys.length) return (await tanyaBawaan(args)) ?? { reply: tanggapanLokal(args) };
-  const riwayat = args.history.map((h) => `${h.role === "kamu" ? "Murid" : "Saka"}: ${h.text}`).join("\n");
+  const riwayat = args.history.slice(-4).map((h) => `${h.role === "kamu" ? "Murid" : "Saka"}: ${h.text.slice(0, 400)}`).join("\n");
   const prompt = [
     SISTEM, "",
     args.context ? `Konteks: ${args.context}` : "",

@@ -173,19 +173,26 @@ const OPENAI_COMPATIBLE: Record<string, string> = {
   openrouter: "https://openrouter.ai/api/v1",
 };
 
-async function providerFetch(
+/**
+ * Batas waktu menutup pembacaan isi jawaban juga, bukan hanya header —
+ * dulu jawaban bisa menggantung semenit lebih (2026-12-22).
+ */
+async function providerJson(
   url: string,
   init: RequestInit,
-): Promise<Response> {
+  timeoutMs = 15_000,
+): Promise<{ status: number; ok: boolean; data: Record<string, unknown> }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, {
+    const res = await fetch(url, {
       ...init,
       signal: controller.signal,
       credentials: "omit",
       referrerPolicy: "no-referrer",
     });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    return { status: res.status, ok: res.ok, data };
   } finally {
     clearTimeout(timer);
   }
@@ -237,16 +244,14 @@ async function listModels(provider: Provider, key: string): Promise<string[]> {
     provider === "anthropic"
       ? "https://api.anthropic.com/v1/models?limit=100"
       : `${OPENAI_COMPATIBLE[provider]}/models`;
-  let res: Response;
+  let res: Awaited<ReturnType<typeof providerJson>>;
   try {
-    res = await providerFetch(url, { headers: headersFor(provider, key) });
+    res = await providerJson(url, { headers: headersFor(provider, key) }, 8_000);
   } catch {
     throw new ProviderHttpError(provider, null);
   }
   if (!res.ok) throw new ProviderHttpError(provider, res.status);
-  const data = (await res.json().catch(() => ({}))) as {
-    data?: { id?: string }[];
-  };
+  const data = res.data as { data?: { id?: string }[] };
   const ids = (data.data ?? [])
     .map((m) => m.id ?? "")
     .filter(Boolean);
@@ -260,34 +265,34 @@ async function chatOnce(
   prompt: string,
   maxTokens?: number,
 ): Promise<string> {
-  let res: Response;
+  let res: Awaited<ReturnType<typeof providerJson>>;
   try {
     if (provider === "anthropic") {
-      res = await providerFetch("https://api.anthropic.com/v1/messages", {
+      res = await providerJson("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: headersFor(provider, key),
         body: JSON.stringify({
           model,
-          max_tokens: maxTokens ?? 1024,
+          max_tokens: maxTokens ?? 400,
           messages: [{ role: "user", content: prompt }],
         }),
-      });
+      }, 15_000);
     } else {
-      res = await providerFetch(`${OPENAI_COMPATIBLE[provider]}/chat/completions`, {
+      res = await providerJson(`${OPENAI_COMPATIBLE[provider]}/chat/completions`, {
         method: "POST",
         headers: headersFor(provider, key),
         body: JSON.stringify({
           model,
           messages: [{ role: "user", content: prompt }],
-          ...(maxTokens ? { max_tokens: maxTokens } : {}),
+          max_tokens: maxTokens ?? 400,
         }),
-      });
+      }, 15_000);
     }
   } catch {
     throw new ProviderHttpError(provider, null);
   }
   if (!res.ok) throw new ProviderHttpError(provider, res.status);
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = res.data as {
     choices?: { message?: { content?: string } }[];
     content?: { type?: string; text?: string }[];
   };
@@ -397,7 +402,7 @@ export async function generateWithProvider(
   let lastError: unknown = new Error(`Tidak ada model untuk key ${PROVIDER_LABEL[provider]} ini.`);
   for (const model of order.slice(0, 6)) {
     try {
-      const text = await chatOnce(provider, key, model, prompt, 800);
+      const text = await chatOnce(provider, key, model, prompt, 400);
       return { text, model };
     } catch (err) {
       lastError = err;

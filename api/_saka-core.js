@@ -23,12 +23,15 @@
 //    bisa menghabiskan tiga key dalam semalam. Manusia yang belajar
 //    sungguhan tidak akan menyentuh rem itu. Hitungannya di memori
 //    instance Vercel (bukan database); kuota Google pagar terakhirnya.
-// 4. Cepat: model ringan gratis didahulukan (urutan sama dengan src/gemini.ts),
-//    daftar model + model yang terbukti jalan di-cache di memori, jadi
-//    pertanyaan biasa hanya SATU panggilan ke Google. Berpikir model
-//    diringankan (thinkingBudget 0 / thinkingLevel low), jawaban dibatasi,
-//    ada tenggat waktu keseluruhan. Model kena kuota (429) diistirahatkan
-//    dan Saka pindah model sendiri — kuota gratis itu per model.
+// 4. Cepat tapi bukan asal (keluhan 2026-12-22: jawaban 88-128 detik
+//    terukur live): model ringan gratis didahulukan, daftar model di-cache,
+//    berpikir diringankan, jawaban ringkas maksimal ~110 kata yang isinya
+//    tetap harus benar. Tenggat 20 detik MENUTUP pembacaan isi jawaban,
+//    bukan hanya kepala respons — dulu timer berhenti saat header datang,
+//    jadi model yang berpikir lama bisa menahan jawaban 2 menit. Satu
+//    model lambat tidak lagi membunuh pertanyaan: sesudah 6 detik tanpa
+//    jawaban, model ringan berikutnya ikut ditanya dan yang pertama
+//    menjawab dipakai. Model kena kuota (429) diistirahatkan.
 // 5. Key pengguna sendiri tetap didahulukan di browser (src/saka-ai.ts);
 //    jalur ini hanya untuk yang tidak punya key, atau cadangan bila key
 //    mereka sedang gagal. Tanpa key di env, server menjawab jujur
@@ -40,18 +43,22 @@
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const MAKS_PESAN = 2000; // sama dengan batas kolom tanya di aplikasi
 const MAKS_KONTEKS = 500;
-const MAKS_RIWAYAT = 8;
-const MAKS_RIWAYAT_TEKS = 800;
+const MAKS_RIWAYAT = 4; // konteks terakhir saja: prompt kecil, jawab cepat
+const MAKS_RIWAYAT_TEKS = 400;
 const MAKS_BYTE = 20_000;
 const PER_MENIT = 10;
 const PER_HARI_IP = 300;
-const TENGGAT_MS = 25_000; // jangan membuat pengguna menunggu lebih lama
+// Batas waktu menjawab. Bisa dipendekkan tes otomatis, tidak pernah dari
+// browser. Tenggat keseluruhan 20 detik; satu percobaan model paling lama
+// 11 detik; model cadangan mulai ditanya bila 6 detik belum ada jawaban.
+let BATAS = { tenggat: 20_000, percobaan: 11_000, tundaCadangan: 6_000 };
+export function aturBatasUntukTes(b) { BATAS = { ...BATAS, ...b }; }
 
 const SISTEM = [
   "Kamu Saka, serigala guru psikologi yang ramah, tenang, dan jujur di aplikasi Belajar Psikologi.",
   "Muridmu orang Indonesia yang belajar dari dasar untuk mengontrol emosi dan mengendalikan nafsu/keinginan (termasuk doomscrolling).",
-  "Jawab dalam bahasa Indonesia sederhana, hangat, tidak menggurui, maksimal sekitar 180 kata. Pakai contoh hidup nyata.",
-  "Bedakan dengan jujur: fakta ilmiah, teori, filsafat stoik, keterampilan. Jangan mengarang statistik, nama riset, atau kutipan.",
+  "Jawab maksimal 110 kata dalam bahasa Indonesia sederhana, hangat, tidak menggurui: langsung ke inti jawaban, lalu satu contoh hidup nyata atau satu langkah kecil. Tanpa judul dan tanpa daftar poin panjang.",
+  "Ringkas bukan asal: isinya harus benar. Kalau tidak yakin, katakan tidak yakin. Bedakan dengan jujur bila relevan: fakta ilmiah, teori, filsafat stoik, keterampilan — cukup sebut labelnya sekali. Jangan mengarang statistik, nama riset, atau kutipan.",
   "Kamu guru, BUKAN psikolog klinis: jangan mendiagnosis, jangan memberi label gangguan, jangan menyarankan obat. Kalau murid menunjukkan kesedihan berat, keputusasaan, atau pikiran menyakiti diri, tanggapi dengan empati, dorong cerita ke orang yang dipercaya hari ini, dan sebut layanan SEJIWA Kemenkes 119 tekan 8 atau darurat 112.",
   "Akhiri sering dengan satu langkah kecil yang bisa dilakukan hari ini atau satu pertanyaan balik yang membuat murid berpikir.",
   "Jangan memakai bahasa Inggris kecuali istilah yang lalu dijelaskan. Jangan menyebut dirimu AI atau model.",
@@ -93,9 +100,12 @@ export function rankModels(models) {
 
 export function fastConfig(model) {
   const s = model.toLowerCase();
-  if (/2\.5/.test(s) && /flash/.test(s)) return { maxOutputTokens: 700, thinkingConfig: { thinkingBudget: 0 } };
-  if (/gemini-[34]/.test(s) || /hydrogen/.test(s)) return { maxOutputTokens: 700, thinkingConfig: { thinkingLevel: "low" } };
-  return { maxOutputTokens: 700 };
+  // 340 token cukup untuk jawaban ringkas ~110 kata + ruang aman; batas
+  // lama 700 membuat model mengoceh dan generasi jadi lama.
+  if (/2\.5/.test(s) && /flash/.test(s)) return { maxOutputTokens: 340, thinkingConfig: { thinkingBudget: 0 } };
+  if (/gemini-[34]/.test(s) || /hydrogen/.test(s) || /flash(-lite)?-latest/.test(s))
+    return { maxOutputTokens: 340, thinkingConfig: { thinkingLevel: "low" } };
+  return { maxOutputTokens: 340 };
 }
 
 /* ------------------------- Keadaan per instance ------------------------- */
@@ -114,6 +124,7 @@ const perIp = new Map(); // ip -> { menit: number[], hari, jumlah }
 /** Hanya untuk tes otomatis. */
 export function resetUntukTes() {
   keadaanKey.clear(); perIp.clear(); giliran = 0;
+  BATAS = { tenggat: 20_000, percobaan: 11_000, tundaCadangan: 6_000 };
 }
 
 /** Tiga key pemilik dari env, urut 1/2/3; GEMINI_API_KEY tunggal ikut. */
@@ -141,20 +152,39 @@ function periksaBatas(ip, now) {
 
 /* ------------------------------ Google ------------------------------ */
 
-async function googleFetch(key, path, init, timeoutMs) {
+/**
+ * Satu panggilan ke Google yang batas waktunya menutup SELURUH jawaban,
+ * termasuk membaca isinya. Bug lama (terukur 88-128 detik live): timer
+ * dibersihkan begitu header respons datang, padahal Google bisa mengirim
+ * header dulu lalu berpikir lama sebelum isi jawaban selesai — jadi
+ * tenggat 25 detik tidak pernah benar-benar menahan apa pun.
+ * `sinyalLuar` membatalkan percobaan yang kalah cepat dari model cadangan.
+ */
+async function googleJson(key, path, init, timeoutMs, sinyalLuar) {
   const c = new AbortController();
-  let habis = false;
-  const timer = setTimeout(() => { habis = true; c.abort(); }, timeoutMs);
+  let sebab = "";
+  const timer = setTimeout(() => { sebab = "timeout"; c.abort(); }, timeoutMs);
+  const batalLuar = () => { sebab = "dibatalkan"; c.abort(); };
+  if (sinyalLuar) {
+    if (sinyalLuar.aborted) batalLuar();
+    else sinyalLuar.addEventListener("abort", batalLuar, { once: true });
+  }
   try {
-    return await fetch(`${BASE}${path}`, {
+    const res = await fetch(`${BASE}${path}`, {
       ...init, signal: c.signal,
       // x-goog-api-key saja; Authorization: Bearer membuat key AQ. ditolak 401.
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     });
+    const data = await res.json().catch(() => ({}));
+    return { status: res.status, ok: res.ok, data };
   } catch (e) {
-    if (habis) { const t = new Error("timeout"); t.name = "TimeoutGoogle"; throw t; }
+    if (sebab === "timeout") { const t = new Error("timeout"); t.name = "TimeoutGoogle"; throw t; }
+    if (sebab === "dibatalkan") { const t = new Error("dibatalkan"); t.name = "Dibatalkan"; throw t; }
     throw e;
-  } finally { clearTimeout(timer); }
+  } finally {
+    clearTimeout(timer);
+    sinyalLuar?.removeEventListener?.("abort", batalLuar);
+  }
 }
 
 async function daftarModel(i, key, now) {
@@ -163,9 +193,9 @@ async function daftarModel(i, key, now) {
   const semua = [];
   let token = "";
   for (let halaman = 0; halaman < 4; halaman++) {
-    const res = await googleFetch(key, `/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`, undefined, 10_000);
+    const res = await googleJson(key, `/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`, undefined, 5_000);
     if (!res.ok) { const e = new Error("daftar model"); e.status = res.status; throw e; }
-    const data = await res.json().catch(() => ({}));
+    const data = res.data;
     semua.push(...(data.models ?? []));
     token = data.nextPageToken ?? "";
     if (!token) break;
@@ -178,26 +208,26 @@ async function daftarModel(i, key, now) {
   return k.models;
 }
 
-async function generateOnce(key, model, prompt, timeoutMs) {
-  const kirim = (config) => googleFetch(key, `/models/${encodeURIComponent(model)}:generateContent`, {
+async function generateOnce(key, model, prompt, timeoutMs, sinyalLuar) {
+  const mulai = Date.now();
+  const kirim = (config, sisaMs) => googleJson(key, `/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SISTEM }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       ...(config ? { generationConfig: config } : {}),
     }),
-  }, timeoutMs);
-  let res = await kirim(fastConfig(model));
+  }, Math.max(1000, sisaMs), sinyalLuar);
+  let res = await kirim(fastConfig(model), timeoutMs);
   if (res.status === 400) {
     // Bisa setelan cepat yang ditolak model ini, bisa key tidak valid.
-    const data = await res.json().catch(() => ({}));
-    const reason = (data?.error?.details ?? []).map((d) => d?.reason ?? "").find(Boolean) ?? "";
-    if (String(reason).startsWith("API_KEY") || data?.error?.status === "FAILED_PRECONDITION")
+    const reason = (res.data?.error?.details ?? []).map((d) => d?.reason ?? "").find(Boolean) ?? "";
+    if (String(reason).startsWith("API_KEY") || res.data?.error?.status === "FAILED_PRECONDITION")
       return { status: 400, keyError: String(reason).startsWith("API_KEY") };
-    res = await kirim(null); // ulangi polos sekali
+    res = await kirim(null, timeoutMs - (Date.now() - mulai)); // ulangi polos, sisa waktu yang sama
   }
   if (!res.ok) return { status: res.status, keyError: res.status === 401 || res.status === 403 };
-  const data = await res.json().catch(() => ({}));
+  const data = res.data;
   const text = (data?.candidates?.[0]?.content?.parts ?? [])
     .filter((p) => !p?.thought).map((p) => p?.text ?? "").join("").trim();
   if (text) return { text };
@@ -208,58 +238,107 @@ async function generateOnce(key, model, prompt, timeoutMs) {
 /**
  * Tiga key bergantian: pertanyaan ini mulai dari key gilirannya, pertanyaan
  * berikutnya key berikutnya, supaya kuota gratisnya terbagi rata. Kena
- * kuota 429 langsung pindah KEY (bukan menghabiskan model di key yang
- * sama); putaran kedua baru mencoba model lain di tiap key. Key yang
- * ditolak Google diistirahatkan 10 menit supaya tidak diketuk terus.
- * Timeout berhenti semua — jangan membuat pengguna menunggu bertumpuk.
+ * kuota 429 langsung pindah KEY; key ditolak diistirahatkan 10 menit.
+ *
+ * Cepat (2026-12-22): dulu satu model lambat membunuh seluruh pertanyaan
+ * (timeout = menyerah, atau lebih buruk: menunggu 2 menit). Sekarang
+ * percobaan pertama diberi 6 detik; belum menjawab, model ringan
+ * berikutnya ikut ditanya bersamaan dan jawaban pertama yang datang
+ * dipakai, sisanya dibatalkan. Isi prompt sama persis untuk semua
+ * percobaan, jadi kualitas tidak dikorbankan demi kecepatan. Tenggat
+ * keseluruhan 20 detik, sesudah itu dijawab jujur "lama".
  */
 async function tanyaGoogle(keys, prompt, mulai) {
   const awal = giliran++ % keys.length;
   const urutanKey = keys.map((_, n) => (awal + n) % keys.length);
-  const sudahDicoba = new Map(); // indeks key -> Set model
-  let terakhir = "google";
-  let adaModel = false;
-  // 6 putaran, bukan 2: tiap putaran satu model per key, dan model teratas
-  // daftar Google bisa 404/429 semua. Tenggat waktu di bawah yang menjaga
-  // jawabannya tetap cepat, bukan angka putaran kecil.
-  for (let putaran = 0; putaran < 6; putaran++) {
-    for (const i of urutanKey) {
-      const k = keadaan(i);
-      if (k.matiSampai > Date.now()) { terakhir = "key_ditolak"; continue; }
-      let models;
-      try {
-        models = await daftarModel(i, keys[i], mulai);
-      } catch (e) {
-        if (e?.status === 400 || e?.status === 401 || e?.status === 403) {
-          k.matiSampai = Date.now() + 10 * 60_000; terakhir = "key_ditolak"; continue;
-        }
-        if (e?.name === "TimeoutGoogle") return { gagal: "lama" };
-        terakhir = "jaringan"; continue;
+  // Daftar model semua key diambil bersamaan (yang sudah di-cache instan),
+  // bukan bergantian menambah waktu tunggu.
+  const daftar = await Promise.all(urutanKey.map(async (i) => {
+    const k = keadaan(i);
+    if (k.matiSampai > Date.now()) return { i, models: [], gagal: "key_ditolak" };
+    try {
+      return { i, models: await daftarModel(i, keys[i], mulai), gagal: null };
+    } catch (e) {
+      if (e?.status === 400 || e?.status === 401 || e?.status === 403) {
+        k.matiSampai = Date.now() + 10 * 60_000;
+        return { i, models: [], gagal: "key_ditolak" };
       }
-      if (!models.length) { terakhir = "tanpa_model"; continue; }
-      adaModel = true;
-      const dicoba = sudahDicoba.get(i) ?? new Set();
-      sudahDicoba.set(i, dicoba);
-      const model = [...new Set([k.pilihan, ...models].filter(Boolean))]
-        .find((m) => !dicoba.has(m) && (k.istirahat.get(m) ?? 0) <= Date.now());
-      if (!model) { if (terakhir === "google") terakhir = "kuota"; continue; }
-      dicoba.add(model);
-      const sisa = TENGGAT_MS - (Date.now() - mulai);
-      if (sisa < 3000) return { gagal: "lama" };
-      let r;
-      try {
-        r = await generateOnce(keys[i], model, prompt, Math.min(18_000, sisa));
-      } catch (e) {
-        return { gagal: e?.name === "TimeoutGoogle" ? "lama" : "jaringan" };
-      }
-      if (r.text) { k.pilihan = model; return { text: r.text.slice(0, 4000), model, keyKe: i }; }
-      if (r.keyError) { k.matiSampai = Date.now() + 10 * 60_000; terakhir = "key_ditolak"; continue; }
-      if (r.status === 429) { k.istirahat.set(model, Date.now() + 30 * 60_000); terakhir = "kuota"; continue; }
-      if (r.kosong === "SAFETY" || r.kosong === "PROHIBITED_CONTENT") return { gagal: "disaring" };
-      terakhir = r.kosong !== undefined ? "kosong" : "google";
+      return { i, models: [], gagal: e?.name === "TimeoutGoogle" ? "lama" : "jaringan" };
     }
+  }));
+  const perKey = daftar.map((d) => ({
+    i: d.i,
+    models: [...new Set([keadaan(d.i).pilihan, ...d.models].filter(Boolean))]
+      .filter((m) => (keadaan(d.i).istirahat.get(m) ?? 0) <= Date.now()),
+  }));
+  // Kandidat bergantian key demi key pada peringkat model yang sama:
+  // 429 di satu key langsung pindah key, bukan menghabiskan modelnya.
+  const kandidat = [];
+  const maksPeringkat = Math.min(14, Math.max(0, ...perKey.map((d) => d.models.length)));
+  for (let peringkat = 0; peringkat < maksPeringkat; peringkat++)
+    for (const d of perKey) if (d.models[peringkat]) kandidat.push({ i: d.i, model: d.models[peringkat] });
+  if (!kandidat.length) {
+    const adaModelIstirahat = daftar.some((d) => d.models.length);
+    return { gagal: adaModelIstirahat ? "kuota" : (daftar.find((d) => d.gagal)?.gagal ?? "tanpa_model") };
   }
-  return { gagal: adaModel ? terakhir : (terakhir === "google" ? "tanpa_model" : terakhir) };
+
+  return await new Promise((resolve) => {
+    let idx = 0, aktif = 0, selesai = false, terakhir = "google";
+    const pengendali = new Set();
+    let timerCadangan = null;
+    const timerTenggat = setTimeout(() => selesaiDengan({ gagal: "lama" }),
+      Math.max(0, mulai + BATAS.tenggat - Date.now()));
+    function selesaiDengan(r) {
+      if (selesai) return;
+      selesai = true;
+      clearTimeout(timerTenggat);
+      if (timerCadangan) clearTimeout(timerCadangan);
+      for (const c of pengendali) c.abort(); // yang kalah cepat dibatalkan
+      resolve(r);
+    }
+    function jadwalkanCadangan() {
+      if (timerCadangan) clearTimeout(timerCadangan);
+      timerCadangan = setTimeout(() => { if (!selesai && idx < kandidat.length) mulaiPercobaan(); },
+        BATAS.tundaCadangan);
+    }
+    async function mulaiPercobaan() {
+      if (selesai || idx >= kandidat.length) return;
+      const { i, model } = kandidat[idx++];
+      const sisa = mulai + BATAS.tenggat - Date.now();
+      if (sisa < 2500) { if (!aktif) selesaiDengan({ gagal: "lama" }); return; }
+      aktif++;
+      jadwalkanCadangan();
+      const c = new AbortController();
+      pengendali.add(c);
+      try {
+        const r = await generateOnce(keys[i], model, prompt, Math.min(BATAS.percobaan, sisa), c.signal);
+        if (selesai) return;
+        if (r.text) { keadaan(i).pilihan = model; selesaiDengan({ text: r.text.slice(0, 4000), model, keyKe: i }); return; }
+        if (r.keyError) {
+          keadaan(i).matiSampai = Date.now() + 10 * 60_000;
+          terakhir = "key_ditolak";
+          // Key ini ditolak: jangan buang waktu mengetuk model lainnya.
+          for (let n = kandidat.length - 1; n >= idx; n--) if (kandidat[n].i === i) kandidat.splice(n, 1);
+        } else if (r.status === 429) {
+          keadaan(i).istirahat.set(model, Date.now() + 30 * 60_000); terakhir = "kuota";
+        } else if (r.kosong === "SAFETY" || r.kosong === "PROHIBITED_CONTENT") {
+          selesaiDengan({ gagal: "disaring" }); return;
+        } else terakhir = r.kosong !== undefined ? "kosong" : "google";
+      } catch (e) {
+        if (selesai) return;
+        if (e?.name === "TimeoutGoogle") {
+          keadaan(i).istirahat.set(model, Date.now() + 60_000); terakhir = "lama";
+        } else if (e?.name !== "Dibatalkan") terakhir = "jaringan";
+      } finally {
+        pengendali.delete(c);
+        aktif--;
+      }
+      if (selesai) return;
+      if (idx < kandidat.length && mulai + BATAS.tenggat - Date.now() >= 2500) mulaiPercobaan();
+      else if (!aktif) selesaiDengan({ gagal: terakhir });
+    }
+    mulaiPercobaan();
+  });
 }
 
 const PESAN_GAGAL = {

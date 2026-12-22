@@ -50,8 +50,8 @@ export function SakaBerpikir() {
   return (
     <p role="status" className="text-sm font-bold leading-relaxed" style={{ color: "var(--dim)" }}>
       Saka sedang berpikir… {detik > 0 ? `${detik} detik` : ""}
-      {detik >= 8 && detik < 20 ? " — agak lama, biasanya karena jaringan atau server AI-nya sibuk. Pertanyaanmu tidak hilang." : ""}
-      {detik >= 20 ? " — lama sekali. Kalau gagal, penyebabnya akan kutulis jelas di sini, bukan diam saja." : ""}
+      {detik >= 6 && detik < 14 ? " — agak lama, biasanya jaringan atau server AI-nya sibuk. Pertanyaanmu tidak hilang." : ""}
+      {detik >= 14 ? " — lama sekali. Saka berhenti menunggu sekitar 20 detik; kalau gagal, penyebabnya ditulis jelas di sini, bukan diam saja." : ""}
     </p>
   );
 }
@@ -741,27 +741,37 @@ function Tugas({ s, onBack }: { s: State; onBack: () => void }) {
 
 function Diskusi({ s, onBack }: { s: State; onBack: () => void }) {
   const kamu = s.profile.character === "cewek" ? kamuCewek : kamuCowok;
-  const [msgs, setMsgs] = useState<{ role: "kamu" | "saka"; text: string }[]>([
+  const [msgs, setMsgs] = useState<{ role: "kamu" | "saka"; text: string; detik?: number }[]>([
     { role: "saka", text: "Duduk sini. Tanya apa saja soal materi atau hidupmu — emosi, nafsu, kebiasaan, stoik. Aku gurumu, bukan psikolog klinis, jadi aku tidak mendiagnosis. Tapi aku akan jujur dan jelas." },
   ]);
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs]);
+  const mulaiTanya = useRef(0);
   const ask = useMutation({
-    mutationFn: (text: string) => api.askSaka({ message: text, context: "", history: msgs.slice(-8) }),
-    onSuccess: (r) => setMsgs((m) => [...m, { role: "saka", text: r.reply }]),
+    mutationFn: (text: string) => api.askSaka({ message: text, context: "", history: msgs.slice(-4) }),
+    onSuccess: (r) => setMsgs((m) => [...m, {
+      role: "saka", text: r.reply,
+      detik: Math.max(1, Math.round((Date.now() - mulaiTanya.current) / 1000)),
+    }]),
     onError: (e) => setMsgs((m) => [...m, { role: "saka", text: e instanceof Error && e.message ? `Aku belum bisa menjawab lewat AI-mu. ${e.message} Key bisa diperiksa di Profil > Otak Saka, atau hapus key-nya untuk kembali ke mode lokal.` : "Aku sedang tidak bisa menjawab — sambungannya putus. Coba lagi sebentar lagi." }]),
   });
   const send = (text: string) => {
     const t = text.trim(); if (!t || ask.isPending) return;
-    setMsgs((m) => [...m, { role: "kamu", text: t }]); setInput(""); ask.mutate(t);
+    setMsgs((m) => [...m, { role: "kamu", text: t }]); setInput("");
+    mulaiTanya.current = Date.now(); ask.mutate(t);
   };
   const chips = ["Kenapa aku kalah terus sama HP malam hari?", "Jelaskan dikotomi kendali pakai contoh hidupku", "Aku cemas soal orang tuaku yang makin tua", "Apa beda fakta, teori, dan filsafat di aplikasi ini?"];
   return (
     <div className="flex flex-col gap-3 py-2">
       <Back title="Diskusi dengan Saka" onBack={onBack} />
       <SakaModeBadge />
-      {msgs.map((m, i) => m.role === "saka" ? <SakaSay key={i}>{m.text}</SakaSay> : (
+      {msgs.map((m, i) => m.role === "saka" ? (
+        <div key={i} className="flex flex-col gap-1">
+          <SakaSay>{m.text}</SakaSay>
+          {m.detik ? <p className="pl-[86px] text-xs font-bold" style={{ color: "var(--dim)" }}>Dijawab dalam {m.detik} detik</p> : null}
+        </div>
+      ) : (
         <div key={i} className="flex items-start justify-end gap-2">
           <div className="min-w-0 max-w-[80%] rounded-3xl px-4 py-3 text-[15px] font-semibold leading-snug text-white" style={{ background: "#6d4bc4" }}>{m.text}</div>
           <figure className="flex shrink-0 flex-col items-center" style={{ width: 56 }}>

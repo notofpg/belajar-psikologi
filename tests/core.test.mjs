@@ -362,7 +362,7 @@ test("materi dibacakan suara AI alami dengan key pengguna; soal dan pilihan TIDA
    envo vercel ... respon yang bener dan jangan terlalu lama", lalu tiga
    key gratis dipakai bergantian, tidak dibatasi ketat. Key uji palsu +
    respons Google simulasi; key asli tidak pernah diminta. */
-const { handlerSaka, resetUntukTes } = await import("../api/_saka-core.js");
+const { handlerSaka, resetUntukTes, aturBatasUntukTes } = await import("../api/_saka-core.js");
 const KEY_UJI = ["AQ.UjiPalsuSatu123456", "AQ.UjiPalsuDua1234567", "AQ.UjiPalsuTiga123456"];
 const pasangEnv = (keys) => {
   ["GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_MODEL"].forEach((n) => delete process.env[n]);
@@ -489,6 +489,51 @@ test("404 berderet tidak mematikan Saka: model ke-11 yang jalan tetap ditemukan 
   ]);
   assert.equal(urut[0], "gemini-3.5-flash-lite");
   assert.ok(!urut.some((m) => m.includes("/")), "id bergaris miring selalu 404, disingkirkan");
+});
+
+test("AI bawaan cepat tapi bukan asal: model lambat dilewati, tenggat menutup isi jawaban (keluhan 2026-12-22: 88-128 detik)", async () => {
+  // Model pertama menggantung: sesudah tunda singkat model ringan
+  // berikutnya ditanya dan jawabannya dipakai, bukan menunggu 2 menit.
+  pasangEnv([KEY_UJI[0]]);
+  aturBatasUntukTes({ tundaCadangan: 50, percobaan: 5000, tenggat: 8000 });
+  const panggilan = pasangFetch((url, init) => {
+    if (url.includes("/models?")) return jsonRes(200, DAFTAR);
+    if (url.includes("flash-lite"))
+      return new Promise((_, tolak) => init.signal.addEventListener("abort",
+        () => tolak(Object.assign(new Error("aborted"), { name: "AbortError" }))));
+    return gOk("Jeda dulu, baru pilih. Satu langkah kecil malam ini.");
+  });
+  const mulai = Date.now();
+  const r = await panggilServer();
+  assert.equal(r.status, 200);
+  assert.match(r.data.reply, /langkah kecil/);
+  assert.ok(Date.now() - mulai < 3000, "model menggantung tidak menahan jawaban");
+  const gen = panggilan.filter((c) => c.url.includes("generateContent"));
+  assert.equal(gen.length, 2, "model cadangan ikut ditanya");
+  // Ringkas bukan ngawur: batas kata + aturan kebenaran + token kecil.
+  assert.match(gen[0].init.body, /maksimal 110 kata/);
+  assert.match(gen[0].init.body, /Ringkas bukan asal/);
+  assert.match(gen[0].init.body, /"maxOutputTokens":340/);
+
+  // Header datang tapi isi jawaban menggantung: tenggat tetap menahan
+  // (bug lama: timer berhenti di header, jawaban 128 detik).
+  pasangEnv([KEY_UJI[0]]);
+  aturBatasUntukTes({ tundaCadangan: 60000, percobaan: 150, tenggat: 3000 });
+  pasangFetch((url) => url.includes("/models?")
+    ? jsonRes(200, DAFTAR)
+    : { ok: true, status: 200, json: () => new Promise(() => {}) });
+  const mulai2 = Date.now();
+  const lama = await panggilServer();
+  assert.equal(lama.status, 504);
+  assert.equal(lama.data.kode, "lama");
+  assert.ok(Date.now() - mulai2 < 3500, "isi menggantung tetap diputus tenggat");
+
+  // Di aplikasi: AI bawaan lama sekali dikatakan apa adanya, tidak
+  // diam-diam diganti mode lokal.
+  store.delete("belajar-psikologi-ai-keys-v1");
+  pasangFetch(() => { throw Object.assign(new Error("aborted"), { name: "AbortError" }); });
+  await assert.rejects(() => askSaka({ message: "halo", context: "", history: [] }), /lama sekali/);
+  pasangEnv([]);
 });
 
 test("ikon PWA Saka asli + status bar menyatu latar (keluhan 2026-12-22: ikon bukan Saka, strip warna di atas jelek)", async () => {

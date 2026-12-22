@@ -189,8 +189,9 @@ export function errorDiagnostic(status: number | null): { title: string; fix: st
 }
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
-/** Cukup untuk jawaban guru ±180 kata, tidak membiarkan model mengoceh lama. */
-const MAX_OUTPUT = 800;
+/** Cukup untuk jawaban ringkas ~110 kata; batas lama 800 membuat model
+ *  mengoceh dan generasi lama (keluhan 2026-12-22). */
+const MAX_OUTPUT = 340;
 
 /** Penanda khusus: Google tidak menjawab tepat waktu (bukan "tidak ada internet"). */
 export class GeminiTimeoutError extends Error {
@@ -204,24 +205,42 @@ export function timeoutDiagnostic(): { title: string; fix: string } {
   };
 }
 
-async function geminiFetch(key: string, path: string, init?: RequestInit, timeoutMs = 25_000): Promise<Response> {
+/**
+ * Satu panggilan ke Google yang batas waktunya menutup SELURUH jawaban,
+ * termasuk membaca isinya. Dulu timer berhenti begitu header datang,
+ * padahal isi jawaban bisa menggantung semenit lebih saat model berpikir
+ * (terukur live 88-128 detik, 2026-12-22).
+ */
+async function geminiJson(
+  key: string, path: string, init?: RequestInit, timeoutMs = 11_000,
+): Promise<{ status: number; ok: boolean; data: Record<string, unknown> }> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
   try {
-    return await fetch(`${BASE}${path}`, {
+    const res = await fetch(`${BASE}${path}`, {
       ...init,
       signal: controller.signal,
       credentials: "omit",
       // x-goog-api-key saja. Authorization: Bearer membuat key AQ. ditolak 401.
       headers: { "Content-Type": "application/json", "x-goog-api-key": key.replace(/\s+/g, ""), ...(init?.headers ?? {}) },
     });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    return { status: res.status, ok: res.ok, data };
   } catch (err) {
     if (timedOut) throw new GeminiTimeoutError();
     throw err;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Error Google dari isi respons yang sudah dibaca. */
+function googleErrorDari(status: number, data: Record<string, unknown>, key: string): GoogleError {
+  const e = (data.error ?? {}) as { status?: string; message?: string; details?: { reason?: string }[] };
+  const reason = (e.details ?? []).map((d) => d.reason ?? "").find(Boolean) ?? "";
+  const message = String(e.message ?? "").split(key).join("••••").replace(/\s+/g, " ").trim().slice(0, 220);
+  return { status, rpc: e.status ?? "", reason, message };
 }
 
 function diagnosticFor(err: unknown): { title: string; fix: string } {
@@ -237,7 +256,8 @@ function diagnosticFor(err: unknown): { title: string; fix: string } {
 export function fastConfig(model: string): Record<string, unknown> {
   const s = model.toLowerCase();
   if (/2\.5/.test(s) && /flash/.test(s)) return { maxOutputTokens: MAX_OUTPUT, thinkingConfig: { thinkingBudget: 0 } };
-  if (/gemini-[34]/.test(s) || /hydrogen/.test(s)) return { maxOutputTokens: MAX_OUTPUT, thinkingConfig: { thinkingLevel: "low" } };
+  if (/gemini-[34]/.test(s) || /hydrogen/.test(s) || /flash(-lite)?-latest/.test(s))
+    return { maxOutputTokens: MAX_OUTPUT, thinkingConfig: { thinkingLevel: "low" } };
   return { maxOutputTokens: MAX_OUTPUT };
 }
 
@@ -250,25 +270,26 @@ const teksDari = (d: GenData): string =>
 
 /** Satu panggilan generateContent; 400 setelan diulang polos sekali. */
 async function generateOnce(
-  key: string, model: string, prompt: string, maxOutputTokens?: number,
+  key: string, model: string, prompt: string, maxOutputTokens?: number, timeoutMs = 11_000,
 ): Promise<{ text: string } | { error: GoogleError } | { kosong: string }> {
-  const kirim = (config: Record<string, unknown> | null) =>
-    geminiFetch(key, `/models/${encodeURIComponent(model)}:generateContent`, {
+  const mulai = Date.now();
+  const kirim = (config: Record<string, unknown> | null, sisaMs: number) =>
+    geminiJson(key, `/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         ...(config ? { generationConfig: config } : {}),
       }),
-    });
+    }, Math.max(1000, sisaMs));
   const config = { ...fastConfig(model), ...(maxOutputTokens ? { maxOutputTokens } : {}) };
-  let res = await kirim(config);
+  let res = await kirim(config, timeoutMs);
   if (res.status === 400) {
-    const e = await readGoogleError(res, key);
+    const e = googleErrorDari(res.status, res.data, key);
     if (isKeyError(e) || e.rpc === "FAILED_PRECONDITION") return { error: e };
-    res = await kirim(null); // model menolak setelannya: ulangi polos
+    res = await kirim(null, timeoutMs - (Date.now() - mulai)); // ulangi polos, sisa waktu yang sama
   }
-  if (!res.ok) return { error: await readGoogleError(res, key) };
-  const data = (await res.json().catch(() => ({}))) as GenData;
+  if (!res.ok) return { error: googleErrorDari(res.status, res.data, key) };
+  const data = res.data as GenData;
   const text = teksDari(data);
   if (text) return { text };
   const sebab = data.promptFeedback?.blockReason ?? data.candidates?.[0]?.finishReason ?? "";
@@ -291,9 +312,9 @@ export async function listGeminiModels(key: string): Promise<{ models: string[] 
   const semua: GeminiModel[] = [];
   let token = "";
   for (let halaman = 0; halaman < 4; halaman++) {
-    const res = await geminiFetch(key, `/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`, undefined, 15_000);
-    if (!res.ok) return { error: await readGoogleError(res, key) };
-    const data = (await res.json().catch(() => ({}))) as { models?: GeminiModel[]; nextPageToken?: string };
+    const res = await geminiJson(key, `/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`, undefined, 8_000);
+    if (!res.ok) return { error: googleErrorDari(res.status, res.data, key) };
+    const data = res.data as { models?: GeminiModel[]; nextPageToken?: string };
     semua.push(...(data.models ?? []));
     token = data.nextPageToken ?? "";
     if (!token) break;
@@ -372,10 +393,10 @@ export class GeminiHttpError extends Error {
   }
 }
 
-export async function generateWithGemini(key: string, model: string, prompt: string): Promise<string> {
+export async function generateWithGemini(key: string, model: string, prompt: string, timeoutMs = 11_000): Promise<string> {
   let r: Awaited<ReturnType<typeof generateOnce>>;
   try {
-    r = await generateOnce(key, model, prompt);
+    r = await generateOnce(key, model, prompt, undefined, timeoutMs);
   } catch (err) {
     const d = diagnosticFor(err);
     throw new GeminiHttpError(`${d.title}. ${d.fix}`, null);
@@ -410,18 +431,18 @@ export async function generateWithFallback(
 ): Promise<{ text: string; model: string }> {
   const order = [...new Set([preferredModel, ...knownModels].filter(Boolean) as string[])];
   let lastError: unknown = new Error("Tidak ada model untuk key ini.");
-  const tenggat = Date.now() + 40_000;
-  let pertama = true;
+  // Tenggat keseluruhan 20 detik; satu model lambat (timeout 11 detik)
+  // tidak membunuh pertanyaan — model ringan berikutnya dicoba.
+  const tenggat = Date.now() + 20_000;
   for (const model of order.slice(0, 14)) {
-    if (!pertama && Date.now() > tenggat) break;
-    pertama = false;
+    const sisa = tenggat - Date.now();
+    if (sisa < 2500) break;
     try {
-      const text = await generateWithGemini(key, model, prompt);
+      const text = await generateWithGemini(key, model, prompt, Math.min(11_000, sisa));
       return { text, model };
     } catch (err) {
       lastError = err;
       if ((err as { keyError?: boolean })?.keyError) break;
-      if (err instanceof GeminiHttpError && err.status === null) break; // jaringan/timeout: model lain sama saja
     }
   }
   throw lastError;
