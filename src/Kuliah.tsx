@@ -13,6 +13,7 @@ import { sakaImg as saka, sakaTenangImg as sakaTenang, kamuCowokImg as kamuCowok
 import { VideoKuliah } from "./VideoKuliah";
 import { VideoYoutube, VIDEO_YT } from "./VideoYoutube";
 import { LatihanVariasi } from "./LatihanVariasi";
+import { statusMahir, ulangBerikutnya, ulangJatuhTempo } from "./mahir";
 
 export type State = ApiResponse<typeof api, "getState">;
 type Rec = State["records"][number];
@@ -22,7 +23,7 @@ const shuffle = <T,>(a: T[]) => { const r = [...a]; for (let i = r.length - 1; i
 function useSave() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { kind: "lab" | "kasus" | "praktek" | "tugas" | "refleksi" | "observasi" | "ujian"; refId: string; title: string; detail: string; score?: number; total?: number }) =>
+    mutationFn: (v: { kind: "lab" | "kasus" | "praktek" | "tugas" | "refleksi" | "observasi" | "ujian" | "latihan"; refId: string; title: string; detail: string; score?: number; total?: number }) =>
       api.addRecord({ score: 0, total: 0, ...v, localDate: today() }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["state"] }),
     onError: () => {},
@@ -69,9 +70,10 @@ function Back({ title, onBack }: { title: string; onBack: () => void }) {
   );
 }
 
-function QuizRun({ questions, onFinish }: { questions: Quiz[]; onFinish: (score: number) => void }) {
+function QuizRun({ questions, onFinish }: { questions: Quiz[]; onFinish: (score: number, answers: boolean[]) => void }) {
   const [i, setI] = useState(0);
   const [score, setScore] = useState(0);
+  const [answers, setAnswers] = useState<boolean[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const quiz = questions[i];
   const options = useMemo(() => (quiz ? shuffle(quiz.o.map((text, k) => ({ text, ok: k === quiz.a }))) : []), [i]); // eslint-disable-line
@@ -86,13 +88,13 @@ function QuizRun({ questions, onFinish }: { questions: Quiz[]; onFinish: (score:
             : o.ok ? { background: "var(--good-bg)", color: "var(--good-text)", border: "2px solid var(--green)" }
             : k === picked ? { background: "var(--bad-bg)", color: "var(--bad-text)", border: "2px solid var(--red)" }
             : { background: "var(--surface)", border: "2px solid var(--border)", opacity: 0.55 }}
-          onClick={() => { setPicked(k); pop(o.ok ? "good" : "bad"); if (o.ok) setScore((v) => v + 1); }}>{o.text}</button>
+          onClick={() => { setPicked(k); pop(o.ok ? "good" : "bad"); if (o.ok) setScore((v) => v + 1); setAnswers((a) => [...a, o.ok]); }}>{o.text}</button>
       ))}
       {picked !== null && (
         <>
           <div className="rounded-2xl px-4 py-3 text-sm font-bold" role="status" style={{ background: "var(--info-bg)", color: "var(--info-text)" }}>{quiz.why}</div>
           <button className="btn btn-main w-full py-3.5 text-lg" onClick={() => {
-            if (i + 1 < questions.length) { setI(i + 1); setPicked(null); } else onFinish(score);
+            if (i + 1 < questions.length) { setI(i + 1); setPicked(null); } else onFinish(score, answers);
           }}>{i + 1 < questions.length ? "LANJUT" : "LIHAT HASIL"}</button>
         </>
       )}
@@ -122,7 +124,7 @@ function RecordList({ records, kosong }: { records: Rec[]; kosong: string }) {
   );
 }
 
-type View = "youtube" | "hub" | "video" | "latihan" | "silabus" | "lab" | "kasus" | "praktek" | "tugas" | "diskusi" | "ujian" | "transkrip" | "perpustakaan";
+type View = "youtube" | "hub" | "video" | "latihan" | "silabus" | "lab" | "kasus" | "praktek" | "tugas" | "diskusi" | "ujian" | "transkrip" | "perpustakaan" | "ulang";
 
 export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
   s: State; onLesson: (ci: number, li: number) => void; onBreathing: () => void; onJournal: () => void;
@@ -143,6 +145,7 @@ export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
   if (view === "ujian") return <Ujian s={s} onBack={back} />;
   if (view === "transkrip") return <Transkrip s={s} onBack={back} />;
   if (view === "perpustakaan") return <Perpustakaan onBack={back} />;
+  if (view === "ulang") return <Pengulangan s={s} onBack={back} onLesson={onLesson} />;
 
   const n = (k: string) => s.records.filter((r) => r.kind === k).length;
   const passed = s.exams.filter((e) => e.total > 0 && e.bestScore / e.total >= 0.7).length;
@@ -166,6 +169,31 @@ export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
         <h2 className="font-display text-xl font-extrabold leading-tight">Ruang Kuliah{s.profile.name ? ` ${s.profile.name}` : ""}</h2>
         <p className="text-[13px] font-bold" style={{ color: "var(--dim)" }}>Bukan cuma materi: video, latihan, praktikum, kasus, tugas, ujian. Semua terbuka, tidak ada yang dikunci. Pelajaran hariannya tetap di Beranda.</p>
       </div>
+      {(() => {
+        const tempo = ulangJatuhTempo(s, today());
+        const berikut = tempo.length ? null : ulangBerikutnya(s, today());
+        return (
+          <button onClick={() => { pop(); setView("ulang"); }}
+            className="btn flex items-center gap-3 px-3.5 py-2.5 text-left"
+            style={{ background: tempo.length ? "var(--info-bg)" : "var(--surface)", border: `2px solid ${tempo.length ? "var(--accent)" : "var(--border)"}`, boxShadow: `0 3px 0 ${tempo.length ? "var(--accent-dark)" : "var(--border)"}` }}
+            aria-label={`Pengulangan terjadwal: ${tempo.length ? `${tempo.length} pertemuan jatuh tempo hari ini` : "tidak ada yang jatuh tempo hari ini"}`}>
+            <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display text-lg font-extrabold text-white" style={{ background: tempo.length ? "var(--accent)" : "var(--surface2)", color: tempo.length ? "#fff" : "var(--dim)" }}>↻</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-[15px] font-extrabold leading-tight">
+                Pengulangan terjadwal{tempo.length ? ` · ${tempo.length} jatuh tempo` : ""}
+              </span>
+              <span className="block text-xs font-bold leading-snug" style={{ color: "var(--dim)" }}>
+                {tempo.length
+                  ? "Ulang singkat hari ini supaya ilmu lama tidak hilang. Dua menit saja."
+                  : berikut
+                    ? `Tidak ada yang jatuh tempo. Berikutnya ${new Date(`${berikut}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long" })}.`
+                    : "Sesudah pertemuan pertamamu selesai, jadwal pengulangannya muncul di sini."}
+              </span>
+            </span>
+            <span aria-hidden className="font-display text-xl font-extrabold" style={{ color: "var(--dim)" }}>›</span>
+          </button>
+        );
+      })()}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
         {menu.map((m) => (
           <button key={m.id} onClick={() => { pop(); setView(m.id); }}
@@ -178,6 +206,121 @@ export function KuliahTab({ s, onLesson, onBreathing, onJournal }: {
         ))}
       </div>
       <Dim>Aplikasi belajar, bukan diagnosis atau terapi. Batasan dan jalur bantuan ada di Perpustakaan.</Dim>
+    </div>
+  );
+}
+
+// Pengulangan terjadwal: ilmu yang tidak diulang akan hilang, itu fakta
+// ingatan. Tiap pertemuan selesai diulang berjeda 1, 3, 7, 14, 30, lalu
+// 60 hari — satu soal dari pertemuan itu, langsung dibahas. Yang keliru
+// ditunjukkan jalan membacanya lagi. Tidak pernah mengunci materi baru.
+function Pengulangan({ s, onBack, onLesson }: { s: State; onBack: () => void; onLesson: (ci: number, li: number) => void }) {
+  const save = useSave();
+  const tempo = useMemo(() => ulangJatuhTempo(s, today()), [s]);
+  const berikut = tempo.length ? null : ulangBerikutnya(s, today());
+  const [sesi, setSesi] = useState<{ ci: number; li: number; id: string; tahap: number; bebas: boolean }[] | null>(null);
+  const [hasil, setHasil] = useState<boolean[] | null>(null);
+
+  const mulaiTempo = () => setSesi(tempo.slice(0, 8).map((t) => ({ ...t, bebas: false })));
+  const mulaiBebas = () => {
+    const done = new Set(s.completions.map((c) => c.lessonId));
+    const semua = CHAPTERS.flatMap((c, ci) => c.lessons.map((_, li) => ({ ci, li, id: lessonId(ci, li), tahap: 0, bebas: true })))
+      .filter((x) => done.has(x.id));
+    setSesi(shuffle(semua).slice(0, 8));
+  };
+
+  if (sesi && hasil === null) {
+    const soal = sesi.map((x) => CHAPTERS[x.ci]?.lessons[x.li]?.kuis[x.tahap % 2]).filter((q): q is Quiz => !!q);
+    return (
+      <div className="flex flex-col gap-3 py-2">
+        <Back title="Pengulangan terjadwal" onBack={() => setSesi(null)} />
+        <QuizRun key={sesi.map((x) => x.id).join()} questions={soal} onFinish={(_skor, jawaban) => {
+          setHasil(jawaban);
+          sesi.forEach((x, n) => save.mutate({
+            kind: "latihan", refId: x.bebas ? `bebas-${x.id}` : `ulang-${x.id}`,
+            title: `Pengulangan: ${CHAPTERS[x.ci]?.lessons[x.li]?.t}`,
+            detail: jawaban[n] ? "Ingat dengan benar." : "Belum ingat — dibaca lagi.",
+            score: jawaban[n] ? 1 : 0, total: 1,
+          }));
+          pop(jawaban.every(Boolean) ? "win" : "tap");
+        }} />
+      </div>
+    );
+  }
+  if (sesi && hasil) {
+    const benar = hasil.filter(Boolean).length;
+    const keliru = sesi.filter((_, n) => !hasil[n]);
+    return (
+      <div className="flex flex-col gap-3 py-2">
+        <Back title="Pengulangan selesai" onBack={onBack} />
+        <div className="flex flex-col items-center gap-2 py-2 text-center">
+          <img src={benar === hasil.length ? saka : sakaTenang} alt="Saka si serigala" className="celebrate h-32 w-32 object-contain" />
+          <p className="font-display text-3xl font-extrabold">{benar} dari {hasil.length} ingat</p>
+          <Dim>{benar === hasil.length
+            ? "Semua nempel. Jadwal berikutnya sudah diatur lebih jauh — itulah tanda ingatan menguat."
+            : "Yang keliru bukan kegagalan, itu peta: di situlah ingatanmu perlu disiram lagi. Baca pertemuannya sebentar, jadwalnya tetap jalan."}</Dim>
+        </div>
+        {keliru.map((x) => (
+          <button key={x.id} className="btn btn-soft flex items-center gap-2.5 px-3.5 py-2.5 text-left"
+            aria-label={`Baca lagi pertemuan ${CHAPTERS[x.ci]?.lessons[x.li]?.t}`}
+            onClick={() => { pop(); onLesson(x.ci, x.li); }}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-display text-[14.5px] font-extrabold leading-tight">{CHAPTERS[x.ci]?.lessons[x.li]?.t}</span>
+              <span className="block text-[11.5px] font-bold" style={{ color: "var(--dim)" }}>{CHAPTERS[x.ci]?.title} · baca lagi pertemuannya</span>
+            </span>
+            <span aria-hidden className="font-display text-xl font-extrabold" style={{ color: "var(--dim)" }}>›</span>
+          </button>
+        ))}
+        <button className="btn btn-main w-full py-3.5 text-lg" onClick={onBack}>SELESAI</button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 py-2">
+      <Back title="Pengulangan terjadwal" onBack={onBack} />
+      <SakaSay>
+        Kuliah yang benar tidak berhenti di "pernah dibaca". Ingatan menguat kalau diulang <b>berjeda</b>: sehari,
+        tiga hari, seminggu, dua minggu, sebulan, dua bulan sesudah pertemuan. Satu soal singkat tiap pertemuan,
+        langsung dibahas. Inilah yang membuat ilmu nempel bertahun-tahun.
+      </SakaSay>
+      {tempo.length ? (
+        <>
+          <p className="font-display font-extrabold">{tempo.length} pertemuan jatuh tempo hari ini{tempo.length > 8 ? " — kita ambil 8 yang paling terlambat dulu" : ""}</p>
+          <ul className="flex flex-col gap-1.5">
+            {tempo.slice(0, 8).map((t) => (
+              <li key={t.id} className="card flex items-center gap-2.5 px-3.5 py-2">
+                <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-[12px] font-extrabold text-white" style={{ background: CHAPTERS[t.ci]?.color }}>↻</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-[14.5px] font-extrabold leading-tight">{CHAPTERS[t.ci]?.lessons[t.li]?.t}</span>
+                  <span className="block text-[11.5px] font-bold" style={{ color: "var(--dim)" }}>{CHAPTERS[t.ci]?.title} · pengulangan ke-{t.tahap + 1}{t.terlambat > 0 ? ` · terlambat ${t.terlambat} hari, tidak apa-apa` : ""}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button className="btn btn-main w-full py-3.5 text-lg" onClick={() => { pop(); mulaiTempo(); }}>
+            MULAI PENGULANGAN ({Math.min(8, tempo.length)} SOAL)
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="card px-4 py-3.5 text-center">
+            <p className="font-display text-xl font-extrabold">Tidak ada yang jatuh tempo hari ini</p>
+            <p className="mt-1 text-sm font-semibold" style={{ color: "var(--dim)" }}>
+              {s.completions.length === 0
+                ? "Selesaikan pertemuan pertamamu di Beranda, jadwal pengulangannya mulai dari situ."
+                : berikut
+                  ? `Pengulangan berikutnya ${new Date(`${berikut}T00:00:00`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}. Istirahat juga bagian dari belajar.`
+                  : "Semua pengulanganmu beres."}
+            </p>
+          </div>
+          {s.completions.length > 0 && (
+            <button className="btn btn-soft w-full py-3" onClick={() => { pop(); mulaiBebas(); }}>
+              Latihan bebas dari yang sudah selesai
+            </button>
+          )}
+        </>
+      )}
+      <Dim>Terlambat mengulang tidak dihukum dan tidak memutus apa pun. Jadwalnya menyesuaikan dari pengulangan terakhirmu.</Dim>
     </div>
   );
 }
@@ -682,6 +825,9 @@ function Tugas({ s, onBack }: { s: State; onBack: () => void }) {
   const [bab, setBab] = useState(0);
   const [feedback, setFeedback] = useState("");
   const [msg, setMsg] = useState("");
+  const [proyek, setProyek] = useState({ masalah: "", ilmu: "", rencana: "", ukuran: "" });
+  const [proyekMsg, setProyekMsg] = useState("");
+  const proyekAda = s.records.some((r) => r.kind === "tugas" && r.refId === "proyek-akhir");
   const minta = useMutation({
     mutationFn: () => api.askSaka({
       message: `Ini presentasi refleksiku tentang bab ${CHAPTERS[bab]?.title}: ${refleksi.trim()}\n\nBeri umpan balik sebagai guru: apa yang sudah jernih, satu hal yang perlu diperdalam, dan satu pertanyaan untukku.`,
@@ -713,6 +859,40 @@ function Tugas({ s, onBack }: { s: State; onBack: () => void }) {
           KUMPULKAN TUGAS
         </button>
         {msg && <p className="text-sm font-bold" role="status" style={{ color: "var(--green-dark)" }}>{msg}</p>}
+      </section>
+
+      <section className="card flex flex-col gap-2.5 px-4 py-3.5" style={{ borderColor: "#b8860b" }}>
+        <p className="text-[11px] font-black uppercase tracking-wide" style={{ color: "#b8860b" }}>Puncak jurusan · seperti skripsi kecilmu{proyekAda ? " · sudah terkumpul ✓" : ""}</p>
+        <p className="font-display text-xl font-extrabold leading-tight">Proyek Akhir: Sistem Hidupku</p>
+        <Dim>
+          Mahir bukan cuma tahu, tapi memakai. Pilih satu masalah nyata di hidupmu, sebut ilmu dari kuliah ini yang
+          kamu pakai, buat rencana 30 hari yang kecil dan jelas, dan tentukan cara mengukur berhasilnya.
+          {proyekAda ? " Kamu sudah pernah mengumpulkan; mengumpulkan lagi menggantikan yang lama sebagai versi terbaru." : ""}
+        </Dim>
+        {([
+          ["masalah", "Masalah nyata yang mau kuubah", "Contoh: scroll HP sampai jam 1 malam, besoknya emosi dan malas."],
+          ["ilmu", "Ilmu dari kuliah ini yang kupakai", "Contoh: dopamin dan hadiah acak, desain situasi Gross, dikotomi kendali."],
+          ["rencana", "Rencana 30 hariku (kecil, jelas, bisa diulang)", "Contoh: jam 22.30 HP di luar kamar, baca 5 menit, tidur. Setiap hari, tanpa kecuali besar."],
+          ["ukuran", "Cara mengukur berhasilnya", "Contoh: dari 7 malam, minimal 5 malam HP berhenti jam 22.30. Dicatat di jurnal."],
+        ] as const).map(([k, label, contoh]) => (
+          <div key={k}>
+            <label className="font-display text-sm font-extrabold" htmlFor={`proyek-${k}`}>{label}</label>
+            <textarea id={`proyek-${k}`} rows={2} value={proyek[k]}
+              onChange={(e) => setProyek((p) => ({ ...p, [k]: e.target.value }))}
+              placeholder={contoh} className="card mt-1 w-full px-3.5 py-2.5 font-semibold outline-none" />
+          </div>
+        ))}
+        <button className="btn btn-main w-full py-3 disabled:opacity-40"
+          disabled={save.isPending || Object.values(proyek).some((v) => v.trim().length < 10)}
+          onClick={() => save.mutate({
+            kind: "tugas", refId: "proyek-akhir", title: "Proyek Akhir: Sistem Hidupku",
+            detail: `Masalah: ${proyek.masalah.trim()}\nIlmu yang dipakai: ${proyek.ilmu.trim()}\nRencana 30 hari: ${proyek.rencana.trim()}\nUkuran berhasil: ${proyek.ukuran.trim()}`.slice(0, 3900),
+          }, { onSuccess: () => { setProyekMsg("Proyek akhirmu terkumpul. Sekarang jalani 30 harinya — di situlah mahirnya dibuktikan, bukan di kertas ini."); pop("win"); } })}>
+          KUMPULKAN PROYEK AKHIR
+        </button>
+        {Object.values(proyek).some((v) => v.trim().length > 0 && v.trim().length < 10) &&
+          <Dim>Isi keempatnya dengan beberapa kata lagi supaya rencananya benar-benar jelas.</Dim>}
+        {proyekMsg && <p className="text-sm font-bold" role="status" style={{ color: "var(--green-dark)" }}>{proyekMsg}</p>}
       </section>
 
       <section className="card flex flex-col gap-2.5 px-4 py-3.5">
@@ -800,9 +980,12 @@ function Diskusi({ s, onBack }: { s: State; onBack: () => void }) {
 function Ujian({ s, onBack }: { s: State; onBack: () => void }) {
   const save = useSave();
   const qc = useQueryClient();
-  const [run, setRun] = useState<{ ci: number; jenis: "UTS" | "UAS" | "Remedial"; phase: "belajar" | "soal" | "hasil"; score: number } | null>(null);
+  const [run, setRun] = useState<{ ci: number; jenis: "UTS" | "UAS" | "Remedial" | "Komprehensif"; phase: "belajar" | "soal" | "hasil"; score: number } | null>(null);
   const questions = useMemo(() => {
     if (!run) return [];
+    // Komprehensif akhir: satu soal dari tiap mata kuliah, seluruh jurusan.
+    if (run.jenis === "Komprehensif")
+      return shuffle(CHAPTERS.map((c, ci) => c.lessons[ci % 4]?.kuis[ci % 2]).filter((q): q is Quiz => !!q));
     const c = CHAPTERS[run.ci];
     if (!c) return [];
     const lessons = run.jenis === "UTS" ? c.lessons.slice(0, 2) : c.lessons;
@@ -810,7 +993,7 @@ function Ujian({ s, onBack }: { s: State; onBack: () => void }) {
   }, [run?.ci, run?.jenis]); // eslint-disable-line
 
   if (run) {
-    const c = CHAPTERS[run.ci] as (typeof CHAPTERS)[number];
+    const c = (CHAPTERS[run.ci] ?? { title: "Seluruh Jurusan", lessons: [] }) as (typeof CHAPTERS)[number];
     const lulus = questions.length > 0 && run.score / questions.length >= 0.7;
     return (
       <div className="flex flex-col gap-3 py-2">
@@ -831,9 +1014,11 @@ function Ujian({ s, onBack }: { s: State; onBack: () => void }) {
         {run.phase === "soal" && (
           <QuizRun questions={questions} onFinish={(sc) => {
             setRun({ ...run, phase: "hasil", score: sc });
-            save.mutate({ kind: "ujian", refId: `${run.jenis}-${c.id}`, title: `${run.jenis} ${c.title}: ${sc}/${questions.length}`,
+            save.mutate({ kind: "ujian",
+              refId: run.jenis === "Komprehensif" ? "komprehensif-akhir" : `${run.jenis}-${c.id}`,
+              title: run.jenis === "Komprehensif" ? `Ujian Komprehensif Akhir: ${sc}/${questions.length}` : `${run.jenis} ${c.title}: ${sc}/${questions.length}`,
               detail: sc / questions.length >= 0.7 ? "Lulus." : "Belum 70%. Remedial terbuka kapan saja.", score: sc, total: questions.length });
-            if (run.jenis !== "UTS") void api.recordExam({ chapterId: c.id, score: sc, total: questions.length, localDate: today() })
+            if (run.jenis === "UAS" || run.jenis === "Remedial") void api.recordExam({ chapterId: c.id, score: sc, total: questions.length, localDate: today() })
               .then(() => qc.invalidateQueries({ queryKey: ["state"] })).catch(() => {});
           }} />
         )}
@@ -842,9 +1027,12 @@ function Ujian({ s, onBack }: { s: State; onBack: () => void }) {
             <div className="flex flex-col items-center gap-2 py-3 text-center">
               <img src={lulus ? saka : sakaTenang} alt="Saka si serigala" className="celebrate h-36 w-36 object-contain" />
               <p className="font-display text-3xl font-extrabold">{run.score} dari {questions.length}</p>
-              <Dim>{lulus ? `${run.jenis} lulus. Nilai ini masuk transkripmu.` : "Belum 70%, dan itu data yang berguna. Ambil remedialnya — baca intinya dulu, lalu uji lagi. Tidak ada yang dikunci."}</Dim>
+              <Dim>{run.jenis === "Komprehensif"
+                ? lulus ? "Komprehensif lulus. Seluruh jurusan, dari pengantar sampai sistem hidup, masih ada di kepalamu. Itu mahir yang sebenarnya."
+                  : "Belum 70% untuk seluruh jurusan — wajar, ini ujian terberat di aplikasi ini. Pengulangan terjadwal dan remedial per mata kuliah adalah jalannya. Boleh diulang kapan saja."
+                : lulus ? `${run.jenis} lulus. Nilai ini masuk transkripmu.` : "Belum 70%, dan itu data yang berguna. Ambil remedialnya — baca intinya dulu, lalu uji lagi. Tidak ada yang dikunci."}</Dim>
             </div>
-            {!lulus && run.jenis !== "Remedial" && (
+            {!lulus && run.jenis !== "Remedial" && run.jenis !== "Komprehensif" && (
               <button className="btn btn-green w-full py-3.5 text-lg" onClick={() => setRun({ ci: run.ci, jenis: "Remedial", phase: "belajar", score: 0 })}>AMBIL REMEDIAL</button>
             )}
             <button className="btn btn-main w-full py-3.5 text-lg" onClick={() => setRun(null)}>SELESAI</button>
@@ -857,6 +1045,25 @@ function Ujian({ s, onBack }: { s: State; onBack: () => void }) {
     <div className="flex flex-col gap-3 py-2">
       <Back title="UTS · UAS · Remedial" onBack={onBack} />
       <Dim>UTS menguji dua pelajaran pertama, UAS seluruh bab, remedial membaca ulang intinya dulu baru diuji. Lulus di 70%. Ujian di sini untuk menguatkan ingatan, bukan menghakimi.</Dim>
+      {(() => {
+        const st = statusMahir(s);
+        return (
+          <section className="card px-4 py-3.5" style={{ borderColor: "#b8860b" }}>
+            <p className="text-[11px] font-black uppercase tracking-wide" style={{ color: "#b8860b" }}>Puncak jurusan · sesudah semua mata kuliah</p>
+            <p className="font-display text-xl font-extrabold leading-tight">Ujian Komprehensif Akhir</p>
+            <p className="mt-1 text-sm font-semibold leading-relaxed">
+              {CHAPTERS.length} soal, satu dari tiap mata kuliah — dari pengantar sampai sistem hidupmu.
+              Lulus di 70%. {st.komprehensif !== null
+                ? `Terbaikmu ${Math.round(st.komprehensif * 100)}%${st.komprehensifLulus ? " — sudah lulus" : ""}.`
+                : `Kamu baru lulus ${st.lulus} dari ${st.total} mata kuliah; ujian ini paling masuk akal sesudah semuanya, tapi tidak dikunci.`}
+            </p>
+            <button className="btn btn-main mt-2.5 w-full py-3" aria-label="Mulai ujian komprehensif akhir"
+              onClick={() => { pop(); setRun({ ci: -1, jenis: "Komprehensif", phase: "soal", score: 0 }); }}>
+              MULAI UJIAN KOMPREHENSIF
+            </button>
+          </section>
+        );
+      })()}
       {CHAPTERS.map((c, ci) => {
         const exam = s.exams.find((e) => e.chapterId === c.id);
         const passed = exam && exam.total > 0 && exam.bestScore / exam.total >= 0.7;
@@ -894,6 +1101,30 @@ function Transkrip({ s, onBack }: { s: State; onBack: () => void }) {
   const ipk = dinilai.length ? dinilai.reduce((a, r) => a + grade(r.pct as number).p * 3, 0) / (dinilai.length * 3) : null;
   const sks = rows.filter((r) => (r.pct ?? 0) >= 0.7).length * 3;
 
+  if (sertifikat === -1) {
+    return (
+      <div className="flex flex-col gap-3 py-2">
+        <Back title="Sertifikat Kelulusan Jurusan" onBack={() => setSertifikat(null)} />
+        <div className="rounded-3xl px-5 py-6 text-center" style={{ background: "var(--surface)", border: "4px double #b8860b" }}>
+          <img src={saka} alt="Saka, guru psikologimu" className="mx-auto h-28 w-28 object-contain" />
+          <p className="mt-1 text-[11px] font-black uppercase tracking-[.2em]" style={{ color: "#b8860b" }}>Belajar Psikologi · Sertifikat Kelulusan Jurusan</p>
+          <p className="mt-3 text-sm font-semibold" style={{ color: "var(--dim)" }}>Diberikan kepada</p>
+          <p className="font-display text-3xl font-extrabold">{s.profile.name || "Kamu"}</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm font-semibold leading-relaxed">
+            yang telah menyelesaikan <b>{CHAPTERS.length} mata kuliah</b> jurusan psikologi dari nol,
+            lulus <b>Ujian Komprehensif Akhir</b>, dan mengumpulkan <b>Proyek Akhir: Sistem Hidupku</b>.
+            Dari tidak tahu apa-apa soal pikiran dan emosi, sampai memegang setirnya sendiri.
+          </p>
+          <p className="mt-3 text-sm font-bold italic" style={{ color: "var(--dim)" }}>“Kamu bukan lagi penumpang di kepalamu sendiri.”</p>
+          <div className="mt-4 flex items-end justify-between text-xs font-extrabold" style={{ color: "var(--dim)" }}>
+            <span>{new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}</span>
+            <span className="text-center">Saka<br /><span className="font-bold">Serigala guru psikologimu</span></span>
+          </div>
+        </div>
+        <Dim>Sertifikat belajar pribadi dari aplikasi ini — bukan ijazah resmi dan bukan izin praktik psikologi. Nilainya ada di ilmu dan sistem hidup yang kamu jalani. Tangkapan layar boleh kamu simpan.</Dim>
+      </div>
+    );
+  }
   if (sertifikat !== null) {
     const r = rows[sertifikat] as (typeof rows)[number];
     return (
@@ -930,6 +1161,30 @@ function Transkrip({ s, onBack }: { s: State; onBack: () => void }) {
         ))}
       </div>
       {ipk === null && <SakaSay>Transkripmu masih kosong karena belum ada ujian. Selesaikan satu bab lalu ambil UAS-nya di ruang ujian — nilaimu muncul di sini.</SakaSay>}
+      {(() => {
+        const st = statusMahir(s);
+        const baris: [boolean, string][] = [
+          [st.lulus === st.total, `Semua mata kuliah lulus ujian — ${st.lulus} dari ${st.total}`],
+          [st.komprehensifLulus, st.komprehensif === null ? "Ujian Komprehensif Akhir — belum diambil (di ruang Ujian)" : `Ujian Komprehensif Akhir — terbaik ${Math.round(st.komprehensif * 100)}%${st.komprehensifLulus ? ", lulus" : ", perlu 70%"}`],
+          [st.proyek, st.proyek ? "Proyek Akhir: Sistem Hidupku — terkumpul" : "Proyek Akhir: Sistem Hidupku — belum dikumpulkan (di Tugas & Refleksi)"],
+        ];
+        return (
+          <section className="card px-4 py-3.5" style={{ borderColor: "#b8860b" }} aria-label="Jalan menuju mahir">
+            <p className="font-display text-lg font-extrabold leading-tight">Jalan menuju mahir</p>
+            <ul className="mt-1.5 flex flex-col gap-1.5">
+              {baris.map(([ok, teks]) => (
+                <li key={teks} className="flex gap-2 text-sm font-bold leading-snug">
+                  <span aria-hidden style={{ color: ok ? "var(--green-dark)" : "var(--dim)" }}>{ok ? "✓" : "○"}</span>
+                  <span style={{ color: ok ? undefined : "var(--dim)" }}>{teks}</span>
+                </li>
+              ))}
+            </ul>
+            {st.mahir
+              ? <button className="btn btn-main mt-3 w-full py-3" onClick={() => { pop("win"); setSertifikat(-1); }}>🎓 LIHAT SERTIFIKAT KELULUSAN JURUSAN</button>
+              : <p className="mt-2 text-xs font-bold" style={{ color: "var(--dim)" }}>Tiga-tiganya beres, sertifikat kelulusan jurusan terbuka. Tidak ada yang dikunci — urutannya bebas.</p>}
+          </section>
+        );
+      })()}
       {rows.map((r) => (
         <section key={r.c.id} className="card flex items-center gap-3 px-4 py-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-extrabold text-white"

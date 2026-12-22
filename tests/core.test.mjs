@@ -147,9 +147,9 @@ test("tidak ada liga, tidak ada secret, aset teks lengkap", () => {
 });
 
 test("perpustakaan YouTube pilihan: terverifikasi, lengkap, terhubung bab", () => {
-  assert.equal(VIDEO_YT.length, 33);
+  assert.equal(VIDEO_YT.length, 56); // 2026-12-22: +24 relevan per mata kuliah, kompilasi 2 jam dibuang
   const ids = new Set(VIDEO_YT.map((v) => v.id));
-  assert.equal(ids.size, 33, "tidak ada video duplikat");
+  assert.equal(ids.size, 56, "tidak ada video duplikat");
   for (const v of VIDEO_YT) {
     assert.match(v.id, /^[A-Za-z0-9_-]{11}$/, v.judul);
     assert.ok(v.judul.length > 10 && v.kanal && (v.detik === 0 || v.detik > 60) /* 0 = durasi tidak diberikan YouTube saat dicek, tidak ditampilkan */, v.id);
@@ -159,12 +159,12 @@ test("perpustakaan YouTube pilihan: terverifikasi, lengkap, terhubung bab", () =
   }
   assert.ok(VIDEO_YT.some((v) => v.bahasa === "Indonesia") && VIDEO_YT.some((v) => v.bahasa === "Inggris"));
   const punya = CHAPTERS.filter((c) => VIDEO_YT.some((v) => v.bab.includes(c.id)));
-  assert.ok(punya.length >= 30, `langkah video tidak Saka semua: ${punya.length}/36 mata kuliah punya video sungguhan`);
+  assert.equal(punya.length, 36, `semua mata kuliah punya video sungguhan: ${punya.length}/36`);
   // Tugas Saka (2026-12-21): TIAP video Inggris punya video rangkuman
   // Bahasa Indonesia buatan Saka; video Indonesia tidak perlu.
   for (const v of VIDEO_YT.filter((x) => x.bahasa === "Inggris")) {
     const r = RANGKUMAN_SAKA[v.id];
-    assert.ok(r && r.judul.length > 8 && r.adegan.length >= 5, `${v.id}: rangkuman Saka ada`);
+    assert.ok(r && r.judul.length > 8 && r.adegan.length >= 7 /* diperdalam 2026-12-22 setara isi aslinya */, `${v.id}: rangkuman Saka ada`);
     assert.ok(r.adegan.every((a) => a.j && a.t.split(/\s+/).length >= 12), `${v.id}: adegan berisi`);
   }
   assert.equal(Object.keys(RANGKUMAN_SAKA).length, VIDEO_YT.filter((x) => x.bahasa === "Inggris").length);

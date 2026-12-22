@@ -11,6 +11,7 @@ import { Dengarkan } from "./suara";
 import { VideoKuliah } from "./VideoKuliah";
 import { DIKTAT } from "./diktat";
 import { TUJUAN } from "./kuliah-data";
+import { TAHAP, statusMahir, ulangJatuhTempo } from "./mahir";
 import { VideoYoutube, VIDEO_YT } from "./VideoYoutube";
 import { clearOwnMusic, loadOwnMusic, musicOn, onMusicChange, pop, refreshMusicSource, saveOwnMusic, setMusic, setSound, soundOn } from "./music";
 import { sakaImg as saka, sakaTenangImg as sakaTenang, naraImg as nara, kamuCowokImg as kamuCowok, kamuCewekImg as kamuCewek, qoriImg as qori, biboImg as bibo } from "./characters-data";
@@ -763,9 +764,13 @@ export function App() {
             ) : (
               <section className="card px-4 py-4 text-center">
                 <img src={sakaTenang} alt="Saka tenang" className="mx-auto h-24 w-24 object-contain" />
-                <h1 className="font-display text-2xl font-extrabold">Semua mata kuliah selesai. Kamu lulus, sungguhan.</h1>
-                <p className="mt-1 text-sm font-semibold" style={{ color: "var(--dim)" }}>Sekarang yang dijaga sistem hariannya: ujian pengulangan, diskusi, dan malam yang kamu menangkan.</p>
-                <button className="btn btn-main mt-3 w-full py-3.5 text-lg" onClick={() => setTab("peta")}>LIHAT KURIKULUM</button>
+                <h1 className="font-display text-2xl font-extrabold">Semua mata kuliah selesai.</h1>
+                <p className="mt-1 text-sm font-semibold" style={{ color: "var(--dim)" }}>
+                  {statusMahir(s).mahir
+                    ? "Komprehensif lulus, proyek akhir terkumpul — kamu mahir, sungguhan. Sertifikat kelulusan jurusan ada di Transkrip. Sekarang yang dijaga sistem hariannya."
+                    : "Tinggal puncaknya: Ujian Komprehensif Akhir dan Proyek Akhir di Ruang Kuliah, lalu sertifikat kelulusan jurusan. Pengulangan terjadwal menjaga ilmunya tetap nempel."}
+                </p>
+                <button className="btn btn-main mt-3 w-full py-3.5 text-lg" onClick={() => setTab("kuliah")}>KE RUANG KULIAH</button>
               </section>
             )}
 
@@ -917,7 +922,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
           Halo! Aku <b>Saka</b>, serigala guru psikologimu. Qori mengajar bahasa Inggris, Bibo mengajar bicara. Di sini kita belajar <b>dirimu sendiri</b> — emosi, nafsu, dan cara memegang setirnya.
         </Say>
         <div className="card px-4 py-2.5 text-sm font-semibold leading-snug">
-          Seperti kuliah psikologi: {CHAPTERS.length} bab, dari otak sampai stoik. Tiap pelajaran berlabel fakta, teori, atau filsafat. Lima menit sehari cukup.
+          Kuliah psikologi sungguhan, dari nol sampai mahir: {CHAPTERS.length} mata kuliah, 8 semester, diktat, video, ujian, sampai proyek akhir. Tiap pelajaran berlabel fakta, teori, atau filsafat. Lima menit sehari cukup.
         </div>
         <div>
           <p className="mb-2 font-display font-extrabold">Karakter Kamu</p>
@@ -965,14 +970,39 @@ function Kurikulum({ s, done, ciSekarang, onKursus }: {
           Tekan MULAI di Beranda dan jalannya berurutan sendiri; di sini kamu bisa melihat dan membaca semuanya.
         </p>
       </div>
+      <section className="card px-3.5 py-3" aria-label="Peta jalan dari nol sampai mahir">
+        <p className="font-display text-[15px] font-extrabold leading-tight">Peta jalan: 0 → Mahir</p>
+        <ol className="mt-2 flex flex-col gap-1">
+          {semester.map((sem, n) => {
+            const semSekarang = CHAPTERS[ciSekarang]?.semester;
+            const ini = sem === semSekarang;
+            const lewat = semester.indexOf(semSekarang ?? "") > n;
+            return (
+              <li key={sem} className="flex items-baseline gap-2 text-[12.5px] font-bold leading-snug"
+                style={{ color: ini ? "var(--text)" : "var(--dim)" }}>
+                <span aria-hidden className="flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-full font-display text-[11px] font-extrabold text-white"
+                  style={{ background: ini ? "var(--accent)" : lewat ? "var(--green)" : "var(--surface2)", color: ini || lewat ? "#fff" : "var(--dim)" }}>
+                  {lewat ? "✓" : n + 1}
+                </span>
+                <span><b>{sem} · {TAHAP[sem]?.nama}</b> — sesudahnya kamu bisa {TAHAP[sem]?.bisa}.{ini ? " ← kamu di sini" : ""}</span>
+              </li>
+            );
+          })}
+          <li className="flex items-baseline gap-2 text-[12.5px] font-bold leading-snug" style={{ color: "var(--dim)" }}>
+            <span aria-hidden className="flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-full font-display text-[11px] font-extrabold text-white" style={{ background: "#b8860b" }}>★</span>
+            <span><b>Puncak</b> — Ujian Komprehensif Akhir + Proyek Akhir: Sistem Hidupku, lalu sertifikat kelulusan jurusan. Pengulangan terjadwal di Ruang Kuliah menjaga semuanya tidak hilang{ulangJatuhTempo(s, today()).length ? ` (${ulangJatuhTempo(s, today()).length} jatuh tempo hari ini)` : ""}.</span>
+          </li>
+        </ol>
+      </section>
       {semester.map((sem) => (
         <section key={sem} aria-label={sem}>
-          <h3 className="font-display text-lg font-extrabold">{sem}</h3>
+          <h3 className="font-display text-lg font-extrabold">{sem} · {TAHAP[sem]?.nama}</h3>
+          <p className="text-[12.5px] font-bold leading-snug" style={{ color: "var(--dim)" }}>Sesudah semester ini kamu bisa {TAHAP[sem]?.bisa}.</p>
           <div className="mt-1.5 grid gap-2 md:grid-cols-2">
             {CHAPTERS.map((c, ci) => ({ c, ci })).filter(({ c }) => c.semester === sem).map(({ c, ci }) => {
               const selesai = c.lessons.filter((_, li) => done.has(lessonId(ci, li))).length;
               const ujian = s.exams.find((e) => e.chapterId === c.id);
-              const lulus = selesai === 4 && video.has(c.id) && !!ujian;
+              const lulus = selesai === 4 && video.has(c.id) && !!ujian && ujian.total > 0 && ujian.bestScore / ujian.total >= 0.7;
               return (
                 <button key={c.id} onClick={() => { pop(); onKursus(ci); }}
                   aria-label={`Mata kuliah ${ci + 1} ${c.title}, ${selesai} dari 4 pertemuan${ci === ciSekarang ? ", sedang kamu jalani" : ""}${lulus ? ", selesai" : ""}`}
@@ -985,7 +1015,7 @@ function Kurikulum({ s, done, ciSekarang, onKursus }: {
                   </span>
                   <span className="text-[12px] font-bold leading-snug" style={{ color: "var(--dim)" }}>{c.desc}</span>
                   <span className="text-[11px] font-black" style={{ color: c.dark }}>
-                    {ci === ciSekarang ? "Sedang kamu jalani · " : ""}3 SKS · diktat · video{video.has(c.id) ? " ✓" : ""} · ujian{ujian ? ` ${ujian.bestScore}/${ujian.total}` : ""}
+                    {ci === ciSekarang ? "Sedang kamu jalani · " : ""}3 SKS · diktat · video{video.has(c.id) ? " ✓" : ""} · ujian{ujian ? ` ${ujian.bestScore}/${ujian.total}${ujian.total > 0 && ujian.bestScore / ujian.total >= 0.7 ? " lulus ✓" : " belum 70%"}` : ""}
                   </span>
                 </button>
               );
