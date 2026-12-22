@@ -29,7 +29,7 @@
 //    tetap harus benar. Tenggat 20 detik MENUTUP pembacaan isi jawaban,
 //    bukan hanya kepala respons — dulu timer berhenti saat header datang,
 //    jadi model yang berpikir lama bisa menahan jawaban 2 menit. Satu
-//    model lambat tidak lagi membunuh pertanyaan: sesudah 6 detik tanpa
+//    model lambat tidak lagi membunuh pertanyaan: sesudah 4 detik tanpa
 //    jawaban, model ringan berikutnya ikut ditanya dan yang pertama
 //    menjawab dipakai. Model kena kuota (429) diistirahatkan.
 // 5. Key pengguna sendiri tetap didahulukan di browser (src/saka-ai.ts);
@@ -50,8 +50,8 @@ const PER_MENIT = 10;
 const PER_HARI_IP = 300;
 // Batas waktu menjawab. Bisa dipendekkan tes otomatis, tidak pernah dari
 // browser. Tenggat keseluruhan 20 detik; satu percobaan model paling lama
-// 11 detik; model cadangan mulai ditanya bila 6 detik belum ada jawaban.
-let BATAS = { tenggat: 20_000, percobaan: 11_000, tundaCadangan: 6_000 };
+// 11 detik; model cadangan mulai ditanya bila 4 detik belum ada jawaban.
+let BATAS = { tenggat: 20_000, percobaan: 11_000, tundaCadangan: 4_000 };
 export function aturBatasUntukTes(b) { BATAS = { ...BATAS, ...b }; }
 
 const SISTEM = [
@@ -86,6 +86,10 @@ export function rankModels(models) {
     else if (/flash/.test(s)) score += 55;
     else if (/lite|mini|small/.test(s)) score += 40;
     if (/latest/.test(s)) score += 14;
+    // 2.5 Flash/Lite berpikirnya bisa dimatikan total (thinkingBudget 0);
+    // model lebih baru hanya diringankan dan tetap berpikir lama
+    // (terukur live 2026-12-22), jadi yang benar-benar cepat didahulukan.
+    if (/2\.5/.test(s) && /flash/.test(s)) score += 8;
     if (/(flash-lite|flash|hydrogen)$/.test(s)) score += 16; // nama stabil, bukan snapshot
     if (/\bpro\b|-pro|carbon|neon|argon|omni|ultra/.test(s)) score -= 45; // sering berbayar, kuota gratis 0
     if (/preview|exp|beta|alpha/.test(s)) score -= 50; // sering terdaftar tapi 404 saat dipakai
@@ -124,7 +128,7 @@ const perIp = new Map(); // ip -> { menit: number[], hari, jumlah }
 /** Hanya untuk tes otomatis. */
 export function resetUntukTes() {
   keadaanKey.clear(); perIp.clear(); giliran = 0;
-  BATAS = { tenggat: 20_000, percobaan: 11_000, tundaCadangan: 6_000 };
+  BATAS = { tenggat: 20_000, percobaan: 11_000, tundaCadangan: 4_000 };
 }
 
 /** Tiga key pemilik dari env, urut 1/2/3; GEMINI_API_KEY tunggal ikut. */
@@ -242,7 +246,7 @@ async function generateOnce(key, model, prompt, timeoutMs, sinyalLuar) {
  *
  * Cepat (2026-12-22): dulu satu model lambat membunuh seluruh pertanyaan
  * (timeout = menyerah, atau lebih buruk: menunggu 2 menit). Sekarang
- * percobaan pertama diberi 6 detik; belum menjawab, model ringan
+ * percobaan pertama diberi 4 detik; belum menjawab, model ringan
  * berikutnya ikut ditanya bersamaan dan jawaban pertama yang datang
  * dipakai, sisanya dibatalkan. Isi prompt sama persis untuk semua
  * percobaan, jadi kualitas tidak dikorbankan demi kecepatan. Tenggat

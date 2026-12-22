@@ -84,6 +84,9 @@ export function rankModels(models: GeminiModel[]): string[] {
     else if (/flash/.test(s)) score += 55;
     else if (/lite|mini|small/.test(s)) score += 40;
     if (/latest/.test(s)) score += 14;
+    // 2.5 Flash/Lite berpikirnya bisa dimatikan total; model lebih baru
+    // hanya diringankan dan tetap lama (terukur live 2026-12-22).
+    if (/2\.5/.test(s) && /flash/.test(s)) score += 8;
     if (/(flash-lite|flash|hydrogen)$/.test(s)) score += 16; // nama stabil, bukan snapshot
     if (/\bpro\b|-pro|carbon|neon|argon|omni|ultra/.test(s)) score -= 45; // sering berbayar, kuota gratis 0
     if (/preview|exp|beta|alpha/.test(s)) score -= 50; // sering terdaftar tapi 404 saat dipakai
