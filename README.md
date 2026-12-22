@@ -96,7 +96,10 @@ sebagai data URI teks), `src/main.tsx`, dan utilitas safe-area di
 `src/theme.css`. Sinkronisasi: `node scripts/sync-from-muse.mjs`
 (dry-run dulu). Lihat `WORKFLOW.md`.
 
-PWA: manifest, ikon dibuat saat build, service worker dengan versi cache
+PWA: manifest, ikon Saka asli dibuat saat build dari
+`scripts/saka-icon-data.mjs` (piksel saka.webp yang sama, dikemas teks),
+status bar menyatu dengan latar aplikasi (`theme-color` = `--bg` terang
+`#f3f0fc` / gelap `#191427`, bukan strip warna lain), service worker dengan versi cache
 mengikuti isi build, offline setelah kunjungan pertama. `vercel.json`
 siap pakai dengan CSP yang hanya mengizinkan font Google dan endpoint
 resmi lima provider AI.

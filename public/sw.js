@@ -2,7 +2,7 @@
 // install (ditemukan dari index.html), jadi offline tetap jalan setelah
 // kunjungan pertama. Panggilan API AI pengguna tidak pernah di-cache (beda origin,
 // butuh internet, dan key tidak boleh tersimpan di cache).
-const CACHE = "belajar-psikologi-2026.12.21-r3";
+const CACHE = "belajar-psikologi-2026.12.22-r4";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 // Daftar aset JS/CSS hasil build (termasuk chunk layar lazy) disuntik

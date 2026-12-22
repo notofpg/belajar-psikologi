@@ -490,3 +490,32 @@ test("404 berderet tidak mematikan Saka: model ke-11 yang jalan tetap ditemukan 
   assert.equal(urut[0], "gemini-3.5-flash-lite");
   assert.ok(!urut.some((m) => m.includes("/")), "id bergaris miring selalu 404, disingkirkan");
 });
+
+test("ikon PWA Saka asli + status bar menyatu latar (keluhan 2026-12-22: ikon bukan Saka, strip warna di atas jelek)", async () => {
+  const akar = new URL("..", import.meta.url).pathname;
+  const baca = (f) => readFileSync(join(akar, f), "utf8");
+  // Ikon dibuat dari piksel Saka asli (saka.webp aplikasi), bukan huruf S.
+  const { SAKA_ICON } = await import("../scripts/saka-icon-data.mjs");
+  assert.equal(SAKA_ICON.size, 512);
+  assert.equal(Buffer.from(SAKA_ICON.palette, "base64").length, 256 * 4, "palet RGBA 256 warna");
+  const { inflateSync } = await import("node:zlib");
+  assert.equal(inflateSync(Buffer.from(SAKA_ICON.indices, "base64")).length, 512 * 512, "indeks piksel Saka utuh");
+  const pembuat = baca("scripts/generate-icons.mjs");
+  assert.match(pembuat, /saka-icon-data/, "pembuat ikon memakai data Saka");
+  assert.doesNotMatch(pembuat, /Huruf "S"/, "ikon huruf lama tidak kembali");
+  for (const nama of ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"])
+    assert.match(pembuat, new RegExp(nama.replace(".", "\\.")), nama);
+  // Status bar = latar aplikasi, terang dan gelap, di semua tempat.
+  const manifest = JSON.parse(baca("public/manifest.webmanifest"));
+  assert.equal(manifest.theme_color, "#f3f0fc", "theme manifest menyatu --bg terang");
+  assert.equal(manifest.background_color, "#f3f0fc", "splash menyatu --bg terang");
+  assert.ok(manifest.icons.some((i) => i.purpose === "maskable"), "maskable ada");
+  const html = baca("index.html");
+  assert.match(html, /theme-color" media="\(prefers-color-scheme: light\)" content="#f3f0fc"/);
+  assert.match(html, /theme-color" media="\(prefers-color-scheme: dark\)" content="#191427"/);
+  assert.doesNotMatch(html, /theme-color" content="#6d4bc4"/, "strip ungu tua lama tidak kembali");
+  const tema = baca("src/theme.css");
+  assert.match(tema, /--bg: #f3f0fc/, "--bg terang sama dengan status bar");
+  assert.match(tema, /--bg: #191427/, "--bg gelap sama dengan status bar");
+  assert.match(baca("src/main.tsx"), /samakanStatusBar/, "status bar mengikuti mode HP");
+});

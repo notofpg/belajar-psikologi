@@ -19,6 +19,17 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
+// Status bar menyatu dengan latar aplikasi: theme-color selalu sama dengan
+// --bg (terang #f3f0fc, gelap #191427), mengikuti mode HP saat berubah,
+// jadi tidak ada strip warna asing di atas Beranda.
+const modeGelap = window.matchMedia("(prefers-color-scheme: dark)");
+const samakanStatusBar = () => {
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) =>
+    m.setAttribute("content", modeGelap.matches ? "#191427" : "#f3f0fc"));
+};
+samakanStatusBar();
+modeGelap.addEventListener?.("change", samakanStatusBar);
+
 // PWA: service worker untuk offline + tangkap prompt install Chrome.
 if ("serviceWorker" in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);

@@ -1,71 +1,70 @@
-// Membuat ikon PWA Belajar Psikologi (PNG 192/512/maskable/apple-touch) dari kode,
-// supaya repository hanya berisi file teks dan ikon selalu dibuat ulang
-// otomatis saat `npm run dev` / `npm run build` (lihat script predev/prebuild).
-import { deflateSync } from "node:zlib";
+// Membuat ikon PWA Belajar Psikologi (PNG 192/512/maskable/apple-touch) dari
+// Saka asli, supaya repository hanya berisi file teks dan ikon selalu dibuat
+// ulang otomatis saat `npm run dev` / `npm run build` (predev/prebuild).
+// Piksel Saka ada di saka-icon-data.mjs (saka.webp yang sama dengan aplikasi,
+// dikuantisasi 256 warna) — bukan huruf, bukan gambar ulang.
+import { deflateSync, inflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SAKA_ICON } from "./saka-icon-data.mjs";
 
 const outDir = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "icons");
 mkdirSync(outDir, { recursive: true });
 
-const GREEN = [0x6d, 0x4b, 0xc4]; // ungu Saka
-const DARK = [0x4a, 0x2f, 0x8f];
-const WHITE = [0xff, 0xff, 0xff];
+// Latar sama persis dengan latar aplikasi (--bg terang) dan lingkaran
+// lavender lembut di belakang Saka, jadi ikon, splash, status bar, dan
+// Beranda menyatu satu warna — tidak ada strip asing di atas.
+const BG = [0xf3, 0xf0, 0xfc];
+const CIRCLE = [0xdd, 0xd0, 0xfb];
 
-// Huruf "S" 5x7 untuk tengah ikon (Saka si serigala).
-const B = [
-  ".####",
-  "#....",
-  "#....",
-  ".###.",
-  "....#",
-  "....#",
-  "####.",
-];
+// Bongkar Saka: palet RGBA + indeks piksel 512x512.
+const palette = Buffer.from(SAKA_ICON.palette, "base64");
+const indices = inflateSync(Buffer.from(SAKA_ICON.indices, "base64"));
+const SRC = SAKA_ICON.size;
+if (indices.length !== SRC * SRC) throw new Error("data ikon Saka rusak: ukuran indeks tidak cocok");
+const saka = new Uint8Array(SRC * SRC * 4);
+for (let i = 0; i < SRC * SRC; i++) {
+  const p = indices[i] * 4;
+  saka[i * 4] = palette[p]; saka[i * 4 + 1] = palette[p + 1];
+  saka[i * 4 + 2] = palette[p + 2]; saka[i * 4 + 3] = palette[p + 3];
+}
 
-function drawIcon(size, paddingRatio) {
+// Ambil warna Saka di titik (u,v) 0..1 dengan interpolasi bilinear
+// premultiplied, supaya tepi bulunya halus dan tidak berfringe.
+function sampleSaka(u, v) {
+  const x = Math.min(SRC - 1.001, Math.max(0, u * SRC - 0.5));
+  const y = Math.min(SRC - 1.001, Math.max(0, v * SRC - 0.5));
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  let r = 0, g = 0, b = 0, a = 0;
+  for (const [dx, dy, w] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
+    const i = ((y0 + dy) * SRC + (x0 + dx)) * 4, alpha = saka[i + 3] / 255;
+    r += saka[i] * alpha * w; g += saka[i + 1] * alpha * w; b += saka[i + 2] * alpha * w; a += alpha * w;
+  }
+  return [r, g, b, a];
+}
+
+function drawIcon(size, scale) {
   const px = new Uint8Array(size * size * 3);
-  const set = (x, y, [r, g, b]) => {
-    if (x < 0 || y < 0 || x >= size || y >= size) return;
-    const i = (y * size + x) * 3;
-    px[i] = r; px[i + 1] = g; px[i + 2] = b;
-  };
-  // Latar ungu penuh (aman untuk maskable).
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) set(x, y, GREEN);
-
-  // Gelembung bicara putih membulat.
-  const pad = Math.round(size * paddingRatio);
-  const x0 = pad, x1 = size - pad, y0 = pad, y1 = size - Math.round(pad * 1.25);
-  const radius = Math.round(size * 0.14);
-  for (let y = y0; y < y1; y++) {
-    for (let x = x0; x < x1; x++) {
-      const cx = Math.max(x0 + radius, Math.min(x, x1 - radius));
-      const cy = Math.max(y0 + radius, Math.min(y, y1 - radius));
-      if ((x - cx) ** 2 + (y - cy) ** 2 <= radius * radius) set(x, y, WHITE);
+  const center = size / 2, circleR = size * 0.44;
+  const sakaSize = size * scale, offset = (size - sakaSize) / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // Lingkaran dengan tepi anti-alias 1 piksel.
+      const dist = Math.hypot(x + 0.5 - center, y + 0.5 - center);
+      const t = Math.min(1, Math.max(0, circleR - dist + 0.5));
+      let r = BG[0] + (CIRCLE[0] - BG[0]) * t;
+      let g = BG[1] + (CIRCLE[1] - BG[1]) * t;
+      let b = BG[2] + (CIRCLE[2] - BG[2]) * t;
+      const u = (x + 0.5 - offset) / sakaSize, v = (y + 0.5 - offset) / sakaSize;
+      if (u >= 0 && u < 1 && v >= 0 && v < 1) {
+        const [sr, sg, sb, sa] = sampleSaka(u, v);
+        r = sr + r * (1 - sa); g = sg + g * (1 - sa); b = sb + b * (1 - sa);
+      }
+      const i = (y * size + x) * 3;
+      px[i] = Math.round(r); px[i + 1] = Math.round(g); px[i + 2] = Math.round(b);
     }
   }
-  // Ekor gelembung di kiri bawah.
-  const tailX = x0 + Math.round(size * 0.14);
-  for (let y = y1; y < y1 + Math.round(size * 0.13); y++) {
-    const t = (y - y1) / (size * 0.13);
-    const width = Math.round(size * 0.16 * (1 - t));
-    for (let x = tailX; x < tailX + width; x++) set(x, y, WHITE);
-  }
-  // Huruf S ungu tua di tengah gelembung.
-  const cell = Math.floor((x1 - x0) * 0.11);
-  const bw = cell * 5, bh = cell * 7;
-  const bx = Math.round((x0 + x1 - bw) / 2);
-  const by = Math.round((y0 + y1 - bh) / 2);
-  B.forEach((row, ry) => {
-    [...row].forEach((ch, rx) => {
-      if (ch !== "#") return;
-      for (let dy = 0; dy < cell; dy++)
-        for (let dx = 0; dx < cell; dx++)
-          set(bx + rx * cell + dx, by + ry * cell + dy, DARK);
-    });
-  });
   return px;
 }
 
@@ -102,13 +101,15 @@ function encodePng(size, rgb) {
   ]);
 }
 
+// Saka 86% untuk ikon biasa (telinga tidak terpotong mask membulat),
+// 70% untuk maskable supaya seluruh Saka di dalam zona aman lingkaran 80%.
 const icons = [
-  ["icon-192.png", 192, 0.16],
-  ["icon-512.png", 512, 0.16],
-  ["icon-maskable-512.png", 512, 0.30],
-  ["apple-touch-icon.png", 180, 0.16],
+  ["icon-192.png", 192, 0.86],
+  ["icon-512.png", 512, 0.86],
+  ["icon-maskable-512.png", 512, 0.70],
+  ["apple-touch-icon.png", 180, 0.86],
 ];
-for (const [name, size, pad] of icons) {
-  writeFileSync(join(outDir, name), encodePng(size, drawIcon(size, pad)));
-  console.log(`ikon dibuat: public/icons/${name} (${size}x${size})`);
+for (const [name, size, scale] of icons) {
+  writeFileSync(join(outDir, name), encodePng(size, drawIcon(size, scale)));
+  console.log(`ikon Saka dibuat: public/icons/${name} (${size}x${size})`);
 }
