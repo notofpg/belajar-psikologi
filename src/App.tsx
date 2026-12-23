@@ -127,15 +127,37 @@ export type Langkah =
   | { jenis: "video"; ci: number }
   | { jenis: "ujian"; ci: number }
   | { jenis: "tamat" };
+/** Ujian mata kuliah lulus bila skor terbaiknya >= 70%. */
+function ujianLulus(s: State, ci: number) {
+  const e = s.exams.find((x) => x.chapterId === CHAPTERS[ci]?.id);
+  return !!e && e.total > 0 && e.bestScore / e.total >= 0.7;
+}
+/** Mata kuliah terjauh yang sudah pernah disentuh progresnya. Gerbang
+ *  ujian tidak pernah menarik mundur progres lama: mata kuliah sebelum
+ *  yang terjauh tidak ditagih ujiannya lagi. */
+function babTerjauh(s: State) {
+  const done = new Set(s.completions.map((c) => c.lessonId));
+  const video = new Set(s.records.filter((r) => r.kind === "video").map((r) => r.refId));
+  let terjauh = 0;
+  CHAPTERS.forEach((c, ci) => {
+    if (c.lessons.some((_, li) => done.has(lessonId(ci, li))) || video.has(c.id)
+      || s.exams.some((e) => e.chapterId === c.id)) terjauh = Math.max(terjauh, ci);
+  });
+  return terjauh;
+}
 function langkahBerikutnya(s: State): Langkah {
   const done = new Set(s.completions.map((c) => c.lessonId));
   const video = new Set(s.records.filter((r) => r.kind === "video").map((r) => r.refId));
+  const terjauh = babTerjauh(s);
   for (let ci = 0; ci < CHAPTERS.length; ci++) {
     const c = CHAPTERS[ci]; if (!c) continue;
     for (let li = 0; li < c.lessons.length; li++)
       if (!done.has(lessonId(ci, li))) return { jenis: "pertemuan", ci, li };
     if (!video.has(c.id)) return { jenis: "video", ci };
-    if (!s.exams.some((e) => e.chapterId === c.id)) return { jenis: "ujian", ci };
+    // Gerbang ganti mata kuliah: ujian harus lulus dulu. Belum lulus =
+    // ulasan + coba lagi, tanpa hukuman. Mata kuliah yang sudah dilewati
+    // progres lama (ci < terjauh) tidak ditagih mundur.
+    if (!ujianLulus(s, ci) && ci >= terjauh) return { jenis: "ujian", ci };
   }
   return { jenis: "tamat" };
 }
@@ -178,6 +200,7 @@ const PATHS: Record<string, string> = {
   star: "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z",
   grad: "M12 4 1 9l11 5 9-4.1V17h2V9zM6 12.5V17c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5l-6 2.7z",
   heart: "M12 21S3 15.5 3 9.3C3 6 5.4 4 8 4c1.7 0 3.2.9 4 2.2C12.8 4.9 14.3 4 16 4c2.6 0 5 2 5 5.3C21 15.5 12 21 12 21z",
+  lock: "M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z",
 };
 export const Icon = ({ n, s = 22 }: { n: string; s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d={PATHS[n]} /></svg>
@@ -199,7 +222,7 @@ export function Say({ src, name, children, size = 76 }: { src: string; name: str
   return (
     <div className="flex items-start gap-2">
       <Avatar src={src} name={name} size={size} />
-      <div className="bubble card mt-1 min-w-0 flex-1 px-4 py-3 text-[15px] font-semibold leading-snug">{children}</div>
+      <div className="bubble card mt-1 min-w-0 flex-1 px-3.5 py-2.5 text-[14.5px] font-semibold leading-snug">{children}</div>
     </div>
   );
 }
@@ -237,14 +260,14 @@ function QuizStep({ quiz, onAnswer }: { quiz: Quiz; onAnswer: (ok: boolean) => v
   const options = useMemo(() => shuffle(quiz.o.map((text, i) => ({ text, ok: i === quiz.a }))), [quiz]);
   const [picked, setPicked] = useState<number | null>(null);
   return (
-    <div className="flex flex-col gap-3">
-      <Say src={saka} name="Saka" size={64}>{quiz.q}</Say>
-      <div className="mt-1 flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
+      <Say src={saka} name="Saka" size={50}>{quiz.q}</Say>
+      <div className="flex flex-col gap-2">
         {options.map((o, i) => {
           const state = picked === null ? "" : o.ok ? "good" : i === picked ? "bad" : "dim";
           return (
             <button key={o.text} disabled={picked !== null}
-              className="btn px-4 py-2.5 text-left text-[15px] font-bold"
+              className="btn px-3.5 py-2 text-left text-[14.5px] font-bold leading-snug"
               style={state === "good" ? { background: "var(--good-bg)", color: "var(--good-text)", border: "2px solid var(--green)", boxShadow: "0 3px 0 var(--green-dark)" }
                 : state === "bad" ? { background: "var(--bad-bg)", color: "var(--bad-text)", border: "2px solid var(--red)", boxShadow: "0 3px 0 var(--red)" }
                 : { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)", opacity: state === "dim" ? 0.55 : 1 }}
@@ -255,7 +278,7 @@ function QuizStep({ quiz, onAnswer }: { quiz: Quiz; onAnswer: (ok: boolean) => v
         })}
       </div>
       {picked !== null && (
-        <div className="rounded-2xl px-4 py-3 text-sm font-bold" role="status"
+        <div className="rounded-2xl px-3.5 py-2.5 text-[13.5px] font-bold leading-snug" role="status"
           style={{ background: options[picked]?.ok ? "var(--good-bg)" : "var(--info-bg)", color: options[picked]?.ok ? "var(--good-text)" : "var(--info-text)" }}>
           {options[picked]?.ok ? "Betul! " : "Belum tepat, dan itu bagian dari belajar. "}{quiz.why}
         </div>
@@ -282,10 +305,11 @@ export function Runner({ title, color, steps, onClose }: {
         <span className="font-display text-sm font-extrabold" style={{ color: "var(--dim)" }}>{i + 1}/{steps.length}</span>
       </div></div>
       <div className="mx-auto w-full max-w-xl px-4 md:max-w-2xl">
-        {step?.langkah && <p className="font-display text-lg font-extrabold leading-tight">Langkah {i + 1} · {step.langkah}</p>}
-        <p className="truncate text-xs font-extrabold" style={{ color: "var(--dim)" }}>{title}</p>
+        {step?.langkah && <p className="font-display text-[17px] font-extrabold leading-tight">Langkah {i + 1} · {step.langkah}</p>}
+        {/* Judul utuh, tidak dipotong: boleh turun baris, huruf kecil. */}
+        <p className="text-[11.5px] font-extrabold leading-tight" style={{ color: "var(--dim)" }}>{title}</p>
       </div>
-      <div ref={scrollRef} className="mx-auto min-h-0 w-full max-w-xl flex-1 overflow-y-auto px-4 py-2.5 md:max-w-2xl">{step?.node}</div>
+      <div ref={scrollRef} className="mx-auto min-h-0 w-full max-w-xl flex-1 overflow-y-auto px-4 py-2 md:max-w-2xl">{step?.node}</div>
       {!step?.hideNext && (
         <div className="pb-safe"><div className="mx-auto w-full max-w-xl px-4 pb-3 pt-1.5 md:max-w-2xl">
           <button className="btn btn-main w-full py-3 text-lg disabled:opacity-40" disabled={!step?.canNext}
@@ -423,7 +447,7 @@ function LessonRunner({ ci, li, character, onClose, onLanjut, onTuntas, istiraha
         onNext: () => { onTuntas(); if (!result) finish.mutate(); },
         node: (
           <div className="flex flex-col gap-2">
-            <p className="text-[13px] font-bold" style={{ color: "var(--dim)" }}>Bukan kuis beruntun. Satu soal untuk memastikan kuliahnya nempel, langsung dibahas.</p>
+            <p className="text-[12.5px] font-bold" style={{ color: "var(--dim)" }}>Baru saja diajarkan, sekarang coba satu soal. Langsung dibahas.</p>
             <QuizStep key="cek" quiz={lesson.kuis[1]} onAnswer={setCek} />
           </div>) },
       { langkah: "Pertemuan selesai", canNext: true, hideNext: true, node: (
@@ -465,56 +489,80 @@ function LessonRunner({ ci, li, character, onClose, onLanjut, onTuntas, istiraha
   );
 }
 
-function ExamRunner({ ci, onClose, onLanjut, onTuntas }: { ci: number; onClose: () => void; onLanjut: (() => void) | null; onTuntas: () => void }) {
+function ExamRunner({ ci, onClose, onLanjut, onTuntas, onBacaLagi }: { ci: number; onClose: () => void; onLanjut: (() => void) | null; onTuntas: () => void; onBacaLagi: (ci: number, li: number) => void }) {
   const chapter = CHAPTERS[ci] as Chapter;
   const qc = useQueryClient();
-  const questions = useMemo(() => shuffle(chapter.lessons.map((l) => l.kuis[0])), [chapter]); // satu soal per pertemuan; cek paham pertemuan memakai soal satunya
+  // Satu soal per pertemuan; cek paham pertemuan memakai soal satunya.
+  // li disimpan supaya ulasan bisa menunjuk pertemuan yang perlu dibaca lagi.
+  const questions = useMemo(() => shuffle(chapter.lessons.map((l, li) => ({ quiz: l.kuis[0], li }))), [chapter]);
   const [answers, setAnswers] = useState<(boolean | null)[]>(() => questions.map(() => null));
   const [result, setResult] = useState<{ coins: number; passed: boolean } | null>(null);
   const [ulang, setUlang] = useState(0);
   const score = answers.filter(Boolean).length;
+  const salah = questions.filter((_, qi) => answers[qi] === false);
   const record = useMutation({
     mutationFn: () => api.recordExam({ chapterId: chapter.id, score, total: questions.length, localDate: today() }),
-    onSuccess: (r) => { setResult({ coins: r.coinsEarned, passed: r.passed }); pop(r.passed ? "win" : "tap"); qc.invalidateQueries({ queryKey: ["state"] }); },
-    onError: () => setResult({ coins: 0, passed: score / questions.length >= 0.7 }),
+    onSuccess: (r) => { setResult({ coins: r.coinsEarned, passed: r.passed }); if (r.passed) onTuntas(); pop(r.passed ? "win" : "tap"); qc.invalidateQueries({ queryKey: ["state"] }); },
+    onError: () => { const passed = score / questions.length >= 0.7; setResult({ coins: 0, passed }); if (passed) onTuntas(); },
   });
   return (
     <Runner key={ulang} title={`Ujian mata kuliah · ${chapter.title}`} color={chapter.color} onClose={onClose} steps={[
-      { canNext: true, nextLabel: "MULAI UJIAN", node: (
-        <div className="flex flex-col gap-4">
-          <h2 className="font-display text-3xl font-extrabold">Ujian {chapter.title}</h2>
-          <Say src={saka} name="Saka" size={92}>
-            {questions.length} soal dari mata kuliah ini, diacak. Ini bukan untuk menghakimimu — menguji diri adalah cara terkuat membuat ingatan nempel. Lulus di 70%, boleh diulang kapan saja.
+      { langkah: "Ujian ganti mata kuliah", canNext: true, nextLabel: "MULAI UJIAN", node: (
+        <div className="flex flex-col gap-3">
+          <h2 className="font-display text-[24px] font-extrabold leading-tight">Ujian {chapter.title}</h2>
+          <Say src={saka} name="Saka" size={72}>
+            {questions.length} soal dari mata kuliah ini, diacak. Lulus di 70% membuka mata kuliah berikutnya.
+            Belum lulus? Dapat ulasan yang perlu dibaca lagi, lalu coba lagi — tanpa hukuman.
           </Say>
         </div>) },
-      ...questions.map((quiz, qi) => ({
+      ...questions.map(({ quiz }, qi) => ({
+        langkah: `Soal ujian ${qi + 1} dari ${questions.length}`,
         canNext: answers[qi] !== null,
         nextLabel: qi === questions.length - 1 ? "LIHAT HASIL" : "LANJUT",
-        onNext: qi === questions.length - 1 ? () => { onTuntas(); if (!result) record.mutate(); } : undefined,
+        onNext: qi === questions.length - 1 ? () => { if (!result) record.mutate(); } : undefined,
         node: <QuizStep key={quiz.q} quiz={quiz} onAnswer={(ok) => setAnswers((a) => a.map((v, i) => (i === qi ? ok : v)))} />,
       })),
-      { canNext: true, hideNext: true, node: (
-        <div className="flex flex-col items-center gap-3 pt-4 text-center">
-          <img src={result?.passed ? saka : sakaTenang} alt="Saka si serigala" className="celebrate h-40 w-40 object-contain" />
-          <h2 className="font-display text-3xl font-extrabold">{score} dari {questions.length}</h2>
-          <p className="max-w-sm font-semibold" style={{ color: "var(--dim)" }}>
-            {result?.passed ? `Lulus bab ${chapter.title}. Ilmu ini sekarang punyamu, bukan cuma pernah dibaca.` : "Belum 70%, dan itu data yang berguna: ulangi pelajarannya pelan-pelan, lalu coba lagi. Tidak ada yang dikunci."}
+      { langkah: "Hasil ujian", canNext: true, hideNext: true, node: (
+        <div className="flex flex-col items-center gap-2.5 text-center">
+          <img src={result?.passed ? saka : sakaTenang} alt="Saka si serigala" className="celebrate h-28 w-28 object-contain" />
+          <h2 className="font-display text-[28px] font-extrabold leading-none">{score} dari {questions.length}</h2>
+          <p className="max-w-sm text-[14px] font-semibold leading-snug" style={{ color: "var(--dim)" }}>
+            {result?.passed
+              ? `Lulus ${chapter.title}. Mata kuliah berikutnya terbuka — ilmu ini sekarang punyamu, bukan cuma pernah dibaca.`
+              : "Belum 70%, dan itu data yang berguna, bukan hukuman. Baca ulasan di bawah, lalu coba lagi. Progresmu tidak hilang."}
           </p>
-          {result && result.coins > 0 && <div className="card flex items-center gap-2 px-5 py-3 font-display text-xl font-extrabold"><Coin s={26} /> +{result.coins} koin</div>}
+          {result && result.coins > 0 && <div className="card flex items-center gap-2 px-4 py-2 font-display text-lg font-extrabold"><Coin s={24} /> +{result.coins} koin</div>}
+          {result && !result.passed && salah.length > 0 && (
+            <section className="w-full max-w-md text-left" aria-label="Ulasan soal yang belum tepat">
+              <p className="font-display text-[15px] font-extrabold">Ulasan dulu, baru coba lagi</p>
+              <div className="mt-1.5 flex flex-col gap-2">
+                {salah.map(({ quiz, li }) => (
+                  <article key={quiz.q} className="card px-3.5 py-2.5">
+                    <p className="text-[13.5px] font-extrabold leading-snug">{quiz.q}</p>
+                    <p className="mt-1 text-[13px] font-semibold leading-snug" style={{ color: "var(--good-text)" }}>Jawaban benar: {quiz.o[quiz.a]}</p>
+                    <p className="mt-0.5 text-[13px] font-semibold leading-snug" style={{ color: "var(--dim)" }}>{quiz.why}</p>
+                    <button className="btn btn-soft mt-2 px-3 py-1.5 text-[13px]" onClick={() => { pop(); onBacaLagi(ci, li); }}>
+                      Baca lagi Pertemuan {li + 1}: {chapter.lessons[li]?.t}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
           {result && !result.passed && (
-            <button className="btn btn-soft mt-2 w-full max-w-sm py-3 text-base" onClick={() => { setAnswers(questions.map(() => null)); setResult(null); setUlang((u) => u + 1); }}>
-              Ulangi ujian ini sekarang
+            <button className="btn btn-main mt-1 w-full max-w-md py-3 text-lg" onClick={() => { setAnswers(questions.map(() => null)); setResult(null); setUlang((u) => u + 1); }}>
+              COBA LAGI UJIAN INI
             </button>
           )}
-          {onLanjut ? (
+          {result?.passed && onLanjut ? (
             <>
-              <button className="btn btn-main mt-2 w-full max-w-sm py-3.5 text-lg" onClick={() => { pop("tap"); onLanjut(); }}>LANJUT LANGSUNG ›</button>
+              <button className="btn btn-main mt-1 w-full max-w-md py-3 text-lg" onClick={() => { pop("tap"); onLanjut(); }}>LANJUT LANGSUNG ›</button>
               <p className="text-xs font-bold" style={{ color: "var(--dim)" }}>Langsung ke mata kuliah berikutnya: {CHAPTERS[ci + 1]?.title}</p>
-              <button className="btn btn-soft w-full max-w-sm py-2.5 text-sm" onClick={onClose}>Istirahat dulu</button>
             </>
-          ) : (
-            <button className="btn btn-main mt-2 w-full max-w-sm py-3.5 text-lg" onClick={onClose}>SELESAI — JURUSANNYA TAMAT</button>
-          )}
+          ) : result?.passed ? (
+            <button className="btn btn-main mt-1 w-full max-w-md py-3 text-lg" onClick={onClose}>SELESAI — JURUSANNYA TAMAT</button>
+          ) : null}
+          <button className="btn btn-soft w-full max-w-md py-2.5 text-sm" onClick={onClose}>Istirahat dulu</button>
         </div>) },
     ]} />
   );
@@ -526,7 +574,7 @@ function TargetCard({ goal, seconds, streak, todayMet, onOpen }: {
   const menit = Math.floor(seconds / 60);
   const sisa = Math.max(0, Math.ceil((goal * 60 - seconds) / 60));
   return (
-    <section className="card flex items-center gap-2.5 px-3 py-2 [@media(max-height:740px)]:py-1.5" aria-label="Target belajar harian"
+    <section className="card flex items-center gap-2.5 px-3 py-2 [@media(max-height:820px)]:py-1.5" aria-label="Target belajar harian"
       style={todayMet ? { borderColor: "#ff9600", background: "var(--info-bg)" } : undefined}>
       <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white [@media(max-height:740px)]:h-9 [@media(max-height:740px)]:w-9"
         style={{ background: todayMet ? "linear-gradient(160deg,#ffb35c,#ff6b00)" : "var(--surface2)", color: todayMet ? "#fff" : "var(--dim)", boxShadow: todayMet ? "0 3px 0 #d15400" : "0 3px 0 var(--border)" }}>
@@ -541,7 +589,7 @@ function TargetCard({ goal, seconds, streak, todayMet, onOpen }: {
           <div className="h-full rounded-full transition-all duration-500"
             style={{ width: `${Math.min(100, (seconds / (goal * 60)) * 100)}%`, background: todayMet ? "#ff9600" : "var(--accent)" }} />
         </div>
-        <p className="text-xs font-extrabold leading-tight [@media(max-height:740px)]:text-[11px] [@media(max-height:610px)]:hidden" style={{ color: todayMet ? "#d15400" : "var(--dim)" }}>
+        <p className="text-xs font-extrabold leading-tight [@media(max-height:820px)]:text-[11px] [@media(max-height:700px)]:hidden" style={{ color: todayMet ? "#d15400" : "var(--dim)" }}>
           {todayMet ? `Streak nyala ${streak} hari! Sisanya bonus.` : `${sisa} menit lagi nyalain streak`}
         </p>
       </div>
@@ -716,15 +764,15 @@ export function App() {
         {tab === "beranda" && (
           <div className="grid min-h-full grid-cols-[minmax(0,1fr)] content-start gap-2 [@media(max-height:740px)]:gap-1.5 [@media(max-height:540px)]:gap-1 md:grid-cols-2 md:content-center md:gap-4 md:py-2">
             <div className="flex min-w-0 flex-col gap-2 [@media(max-height:740px)]:gap-1.5 [@media(max-height:540px)]:gap-1 md:gap-3">
-            <section className="relative overflow-hidden rounded-3xl px-4 py-2 text-white [@media(max-height:740px)]:py-1.5" style={{ background: theme.bg }}>
+            <section className="relative overflow-hidden rounded-3xl px-4 py-2 text-white [@media(max-height:820px)]:py-1.5" style={{ background: theme.bg }}>
               <div className="flex items-center gap-3">
-                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[52px] w-[52px] shrink-0 object-contain [@media(max-height:740px)]:h-10 [@media(max-height:740px)]:w-10 md:h-24 md:w-24" />
+                <img src={saka} alt="Saka, serigala guru psikologimu" className="h-[52px] w-[52px] shrink-0 object-contain [@media(max-height:820px)]:h-10 [@media(max-height:820px)]:w-10 md:h-24 md:w-24" />
                 <div className="min-w-0">
                   <p className="font-display text-xs font-extrabold opacity-85">Saka · guru psikologimu</p>
-                  <p className="font-display text-[14px] font-extrabold leading-snug [@media(max-height:740px)]:text-[12.5px] [@media(max-height:740px)]:leading-tight">{s.profile.name ? `Halo, ${s.profile.name}. ` : ""}{line}</p>
+                  <p className="font-display text-[14px] font-extrabold leading-snug [@media(max-height:820px)]:text-[12.5px] [@media(max-height:820px)]:leading-tight">{s.profile.name ? `Halo, ${s.profile.name}. ` : ""}{line}</p>
                 </div>
               </div>
-              <div className="mt-1 flex items-center gap-2 text-xs font-extrabold [@media(max-height:610px)]:hidden">
+              <div className="mt-1 flex items-center gap-2 text-xs font-extrabold [@media(max-height:700px)]:hidden">
                 <div className="h-3 flex-1 overflow-hidden rounded-full bg-black/25">
                   <div className="h-full rounded-full bg-[#ffc800]" style={{ width: `${(s.completions.length / TOTAL_LESSONS) * 100}%` }} />
                 </div>
@@ -740,23 +788,23 @@ export function App() {
             {/* SATU PINTU: satu tombol, langkah berikutnya berurutan dari
                 nol sampai master. Bukan banyak menu yang harus dipilih. */}
             {langkah.jenis !== "tamat" ? (
-              <section className="card px-4 py-2.5 [@media(max-height:740px)]:py-2">
+              <section className="card px-4 py-2.5 [@media(max-height:820px)]:py-2">
                 <p className="text-[11px] font-black uppercase tracking-wide" style={{ color: CHAPTERS[langkah.ci]?.dark }}>
                   {CHAPTERS[langkah.ci]?.semester} · Mata kuliah {langkah.ci + 1}/{CHAPTERS.length} · {CHAPTERS[langkah.ci]?.title}
                 </p>
-                <h1 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight [@media(max-height:740px)]:text-[18px] md:text-2xl">
+                <h1 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight [@media(max-height:820px)]:text-[18px] md:text-2xl">
                   {langkah.jenis === "pertemuan" ? CHAPTERS[langkah.ci]?.lessons[langkah.li]?.t
                     : langkah.jenis === "video" ? `Video: ${CHAPTERS[langkah.ci]?.title}`
                     : `Ujian mata kuliah: ${CHAPTERS[langkah.ci]?.title}`}
                 </h1>
-                <p className="mt-0.5 text-[13px] font-semibold [@media(max-height:740px)]:text-xs [@media(max-height:740px)]:leading-snug [@media(max-height:540px)]:hidden" style={{ color: "var(--dim)" }}>
+                <p className="mt-0.5 text-[13px] font-semibold [@media(max-height:820px)]:text-xs [@media(max-height:820px)]:leading-snug [@media(max-height:640px)]:hidden" style={{ color: "var(--dim)" }}>
                   {langkah.jenis === "pertemuan"
                     ? `Pertemuan ${langkah.li + 1} dari 4 · kuliah → diktat → kasus → diskusi → satu cek paham`
                     : langkah.jenis === "video"
                       ? "Empat pertemuan selesai. Sekarang videonya — guru sungguhan di YouTube bila ada yang tepat, atau rangkuman Saka dua menit. Satu layar, lalu ujian."
                       : "Penutup mata kuliah ini. Sesudahnya mata kuliah berikutnya terbuka di tombol yang sama."}
                 </p>
-                <button className="btn btn-main mt-2 w-full py-3 text-lg [@media(max-height:740px)]:mt-1.5 [@media(max-height:740px)]:py-2 [@media(max-height:540px)]:py-1.5"
+                <button className="btn btn-main mt-2 w-full py-3 text-lg [@media(max-height:820px)]:mt-1.5 [@media(max-height:820px)]:py-2 [@media(max-height:540px)]:py-1.5"
                   onClick={() => { pop(); buka(langkah); }}>
                   {s.completions.length || langkah.jenis !== "pertemuan" ? "LANJUT LANGKAH INI" : "MULAI KULIAH"}
                 </button>
@@ -774,36 +822,68 @@ export function App() {
               </section>
             )}
 
-            <section className="card px-3.5 py-2 [@media(max-height:740px)]:py-1.5" aria-label="Kurikulum jurusan psikologi">
+            <section className="card px-3.5 py-2 [@media(max-height:740px)]:py-1.5" aria-label="Peta jalur jurusan psikologi">
               <div className="flex items-center justify-between gap-2">
-                <p className="min-w-0 truncate font-display text-[15px] font-extrabold leading-tight">Jurusan Psikologi · {CHAPTERS.length} mata kuliah</p>
-                <button className="btn btn-soft shrink-0 px-2.5 py-1 text-[12px]" onClick={() => { pop(); setTab("peta"); }}>Semua ›</button>
+                <p className="min-w-0 font-display text-[15px] font-extrabold leading-tight">Peta Jalur</p>
+                <button className="btn btn-soft shrink-0 px-2.5 py-1 text-[12px]" onClick={() => { pop(); setTab("peta"); }}>Lihat peta ›</button>
               </div>
-              <ul className="mt-1 flex flex-col">
-                {CHAPTERS.slice(ciSekarang, ciSekarang + 3).map((c, n) => {
-                  const ci = ciSekarang + n;
-                  const selesai = c.lessons.filter((_, li) => done.has(lessonId(ci, li))).length;
+              {/* Node kecil mata kuliah ini: 4 pertemuan, video, lalu ujian
+                  gerbangnya. Yang menyala = langkahmu sekarang. */}
+              <div className="mt-1.5 flex items-start justify-between px-1" aria-hidden>
+                {CHAPTERS[ciSekarang]?.lessons.map((_, li) => {
+                  const beres = done.has(lessonId(ciSekarang, li));
+                  const ini = langkah.jenis === "pertemuan" && langkah.li === li;
                   return (
-                    <li key={c.id} className={n === 2 ? "[@media(max-height:740px)]:hidden" : n === 1 ? "[@media(max-height:610px)]:hidden" : undefined}>
-                      <button onClick={() => { pop(); setKursus(ci); }} className="flex w-full items-center gap-2.5 py-1 text-left [@media(max-height:740px)]:py-0.5"
-                        aria-label={`Buka mata kuliah ${ci + 1} ${c.title}, ${c.semester}, ${selesai} dari 4 pertemuan selesai`}>
-                        <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-[12px] font-extrabold text-white" style={{ background: c.color }}>{ci + 1}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-display text-[14px] font-extrabold leading-tight">{c.title}{n === 0 ? " · sekarang" : ""}</span>
-                          <span className="block truncate text-[11px] font-bold leading-tight [@media(max-height:740px)]:hidden" style={{ color: "var(--dim)" }}>{c.semester} · 4 pertemuan · video · ujian</span>
-                        </span>
-                        <span className="shrink-0 text-[12px] font-black" style={{ color: selesai === 4 ? "var(--green-dark)" : "var(--dim)" }}>{selesai}/4</span>
-                      </button>
-                    </li>
+                    <span key={li} className="flex w-11 flex-col items-center gap-0.5">
+                      <span className={`flex h-9 w-9 items-center justify-center rounded-full font-display text-[13px] font-extrabold [@media(max-height:820px)]:h-8 [@media(max-height:820px)]:w-8 ${ini ? "current-node" : ""}`}
+                        style={{ background: beres ? "var(--green)" : ini ? CHAPTERS[ciSekarang]?.color : "var(--surface2)",
+                          color: beres || ini ? "#fff" : "var(--dim)",
+                          boxShadow: `0 3px 0 ${beres ? "var(--green-dark)" : ini ? CHAPTERS[ciSekarang]?.dark : "var(--border)"}` }}>
+                        {beres ? "✓" : li + 1}
+                      </span>
+                      <span className="text-[9.5px] font-black leading-none [@media(max-height:820px)]:hidden" style={{ color: "var(--dim)" }}>Temu {li + 1}</span>
+                    </span>
                   );
                 })}
-              </ul>
+                {(() => {
+                  const videoBeres = s.records.some((r) => r.kind === "video" && r.refId === CHAPTERS[ciSekarang]?.id);
+                  const iniVideo = langkah.jenis === "video";
+                  const lulus = ujianLulus(s, ciSekarang);
+                  const iniUjian = langkah.jenis === "ujian";
+                  return (<>
+                    <span className="flex w-11 flex-col items-center gap-0.5">
+                      <span className={`flex h-9 w-9 items-center justify-center rounded-full font-display text-[12px] font-extrabold [@media(max-height:820px)]:h-8 [@media(max-height:820px)]:w-8 ${iniVideo ? "current-node" : ""}`}
+                        style={{ background: videoBeres ? "var(--green)" : iniVideo ? CHAPTERS[ciSekarang]?.color : "var(--surface2)",
+                          color: videoBeres || iniVideo ? "#fff" : "var(--dim)",
+                          boxShadow: `0 3px 0 ${videoBeres ? "var(--green-dark)" : iniVideo ? CHAPTERS[ciSekarang]?.dark : "var(--border)"}` }}>
+                        {videoBeres ? "✓" : "▶"}
+                      </span>
+                      <span className="text-[9.5px] font-black leading-none [@media(max-height:820px)]:hidden" style={{ color: "var(--dim)" }}>Video</span>
+                    </span>
+                    <span className="flex w-11 flex-col items-center gap-0.5">
+                      <span className={`flex h-9 w-9 items-center justify-center rounded-full [@media(max-height:820px)]:h-8 [@media(max-height:820px)]:w-8 ${iniUjian ? "current-node" : ""}`}
+                        style={{ background: lulus ? "var(--green)" : iniUjian ? "#7c5cd6" : "var(--surface2)",
+                          color: lulus || iniUjian ? "#fff" : "var(--dim)",
+                          boxShadow: `0 3px 0 ${lulus ? "var(--green-dark)" : iniUjian ? "#5b3fb8" : "var(--border)"}` }}>
+                        {lulus ? <Icon n="check" s={17} /> : <Icon n="grad" s={17} />}
+                      </span>
+                      <span className="text-[9.5px] font-black leading-none [@media(max-height:820px)]:hidden" style={{ color: "var(--dim)" }}>Ujian</span>
+                    </span>
+                  </>);
+                })()}
+              </div>
+              <p className="mt-1 text-center text-[11px] font-black leading-tight [@media(max-height:820px)]:hidden" style={{ color: "var(--dim)" }}>
+                {ciSekarang + 1 < CHAPTERS.length
+                  ? `Lulus ujian membuka: ${CHAPTERS[ciSekarang + 1]?.title}`
+                  : "Ujian terakhir sebelum Puncak Mahir"}
+              </p>
             </section>
             </div>
           </div>
         )}
 
-        {tab === "peta" && <Kurikulum s={s} done={done} ciSekarang={ciSekarang} onKursus={setKursus} />}
+        {tab === "peta" && <PetaJalur s={s} done={done} langkah={langkah} kamu={kamu} onKursus={setKursus}
+          onExam={(ci) => buka({ jenis: "ujian", ci })} onPuncak={() => setTab("kuliah")} />}
         {tab === "kuliah" && <KuliahTab s={s} onLesson={(ci, li) => buka({ jenis: "pertemuan", ci, li })} onBreathing={() => setBreathing(true)} onJournal={() => setTab("jurnal")} />}
         {tab === "jurnal" && <JournalTab s={s} />}
         {tab === "profil" && <ProfileTab s={s} kamu={kamu} streak={streak} />}
@@ -839,7 +919,7 @@ export function App() {
       )}
 
       <nav className="pb-safe grid grid-cols-5 border-t-2 px-2 pt-1.5" style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label="Menu utama">
-        {([["beranda", "home", "Beranda"], ["peta", "map", "Kurikulum"], ["kuliah", "grad", "Kuliah"], ["jurnal", "book", "Jurnal"], ["profil", "user", "Profil"]] as const).map(([id, icon, label]) => (
+        {([["beranda", "home", "Beranda"], ["peta", "map", "Peta"], ["kuliah", "grad", "Kuliah"], ["jurnal", "book", "Jurnal"], ["profil", "user", "Profil"]] as const).map(([id, icon, label]) => (
           <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => { pop(); setTab(id); }}
             className="flex flex-col items-center gap-0.5 rounded-2xl py-1.5 font-display text-xs font-extrabold [@media(max-height:740px)]:py-1"
             style={tab === id ? { color: "var(--accent-dark)", background: "var(--info-bg)" } : { color: "var(--dim)" }}>
@@ -883,6 +963,7 @@ export function App() {
       )}
       {exam !== null && <ExamRunner key={exam} ci={exam} onClose={() => setExam(null)}
         onTuntas={() => simpanPosisi(langkahSesudahUjian(exam))}
+        onBacaLagi={(ci, li) => buka({ jenis: "pertemuan", ci, li })}
         onLanjut={exam + 1 < CHAPTERS.length ? () => buka(langkahSesudahUjian(exam)) : null} />}
       {targetOpen && (
         <TargetModal s={s} seconds={waktu.secondsToday} streak={streak} todayMet={todayMet} met={met}
@@ -952,80 +1033,170 @@ function Welcome({ onDone }: { onDone: () => void }) {
   );
 }
 
-// Kurikulum jurusan psikologi: semester, mata kuliah, silabus. Semua
-// terlihat dan terbuka untuk dibaca; jalan belajarnya tetap satu pintu
-// dari Beranda, berurutan.
-function Kurikulum({ s, done, ciSekarang, onKursus }: {
-  s: State; done: Set<string>; ciSekarang: number; onKursus: (ci: number) => void;
+// PETA JALUR jurusan psikologi: node bulat kecil berkelok kiri-kanan,
+// dibaca dari BAWAH ke ATAS naik tingkatan (titik mulai di bawah, puncak
+// mahir di atas), banner semester ringkas, Saka + Kamu berdiri di samping
+// node saat ini. Tiap mata kuliah satu node, di atasnya node ujiannya:
+// lulus ujian membuka mata kuliah berikutnya. Yang terkunci hanya jalur
+// majunya — progres lama tidak pernah ditagih mundur.
+const GESER = [0, 52, 72, 52, 0, -52, -72, -52];
+function PetaJalur({ s, done, langkah, kamu, onKursus, onExam, onPuncak }: {
+  s: State; done: Set<string>; langkah: Langkah; kamu: string;
+  onKursus: (ci: number) => void; onExam: (ci: number) => void; onPuncak: () => void;
 }) {
-  const semester = [...new Set(CHAPTERS.map((c) => c.semester))];
   const video = new Set(s.records.filter((r) => r.kind === "video").map((r) => r.refId));
+  const semester = [...new Set(CHAPTERS.map((c) => c.semester))];
+  const pertemuanSelesai = (ci: number) => CHAPTERS[ci]?.lessons.filter((_, li) => done.has(lessonId(ci, li))).length ?? 0;
+  const lulusPenuh = (ci: number) => pertemuanSelesai(ci) === 4 && video.has(CHAPTERS[ci]?.id ?? "") && ujianLulus(s, ci);
+  const pertamaBelum = CHAPTERS.findIndex((_, ci) => !lulusPenuh(ci));
+  const batasBuka = Math.max(babTerjauh(s), pertamaBelum === -1 ? CHAPTERS.length - 1 : pertamaBelum);
+  const ciSekarang = langkah.jenis === "tamat" ? CHAPTERS.length - 1 : langkah.ci;
+  const [pesan, setPesan] = useState("");
+  const nodeSekarang = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = setTimeout(() => nodeSekarang.current?.scrollIntoView({ block: "center", behavior: "auto" }), 60);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (!pesan) return;
+    const t = setTimeout(() => setPesan(""), 2800);
+    return () => clearTimeout(t);
+  }, [pesan]);
+
+  const Node = ({ ci, jenis }: { ci: number; jenis: "bab" | "ujian" }) => {
+    const c = CHAPTERS[ci] as Chapter;
+    const n = ci * 2 + (jenis === "ujian" ? 1 : 0);
+    const geser = GESER[n % GESER.length] ?? 0;
+    const selesai = pertemuanSelesai(ci);
+    const ujian = s.exams.find((e) => e.chapterId === c.id);
+    const lulus = jenis === "bab" ? lulusPenuh(ci) : ujianLulus(s, ci);
+    const terkunciBab = ci > batasBuka;
+    const terkunci = jenis === "bab" ? terkunciBab
+      : terkunciBab || !(selesai === 4 && video.has(c.id)) && !ujian;
+    const ini = ci === ciSekarang && langkah.jenis !== "tamat"
+      && (jenis === "ujian" ? langkah.jenis === "ujian" : langkah.jenis !== "ujian");
+    const ukuran = jenis === "bab" ? 58 : 50;
+    const warna = lulus ? "var(--green)" : terkunci ? "var(--surface2)" : jenis === "ujian" ? "#7c5cd6" : c.color;
+    const bayangan = lulus ? "var(--green-dark)" : terkunci ? "var(--border)" : jenis === "ujian" ? "#5b3fb8" : c.dark;
+    const label = jenis === "bab" ? c.title : "Ujian";
+    const keterangan = jenis === "bab"
+      ? lulus ? "lulus ✓" : terkunci ? "terkunci" : `${selesai}/4 pertemuan${video.has(c.id) ? " · video ✓" : ""}`
+      : lulus ? `lulus ${ujian?.bestScore}/${ujian?.total} ✓`
+        : ujian ? `belum lulus ${ujian.bestScore}/${ujian.total} · coba lagi`
+        : terkunci ? "sesudah video" : "siap diuji";
+    return (
+      <div ref={ini ? nodeSekarang : undefined} className="relative flex justify-center" style={{ minHeight: ukuran + 34 }}>
+        <div className="relative flex flex-col items-center" style={{ transform: `translateX(${geser}px)` }}>
+          {ini && (
+            <span className="absolute top-3 z-10 whitespace-nowrap rounded-full px-2.5 py-0.5 font-display text-[11px] font-extrabold text-white"
+              style={{ background: "var(--accent)", boxShadow: "0 2px 0 var(--accent-dark)",
+                ...(geser >= 0 ? { left: "calc(50% + 40px)" } : { right: "calc(50% + 40px)" }) }}>Kamu di sini</span>
+          )}
+          <button
+            aria-label={jenis === "bab"
+              ? `Mata kuliah ${ci + 1} ${c.title}, ${keterangan}${ini ? ", kamu di sini" : ""}`
+              : `Ujian mata kuliah ${c.title}, ${keterangan}${ini ? ", kamu di sini" : ""}`}
+            className={`btn flex items-center justify-center rounded-full font-display font-extrabold text-white ${ini ? "current-node" : ""}`}
+            style={{ width: ukuran, height: ukuran, borderRadius: "50%", background: warna, boxShadow: `0 4px 0 ${bayangan}`,
+              color: terkunci ? "var(--dim)" : "#fff", fontSize: jenis === "bab" ? 19 : 16 }}
+            onClick={() => {
+              pop(terkunci ? "bad" : "tap");
+              if (terkunci) {
+                setPesan(jenis === "bab"
+                  ? `Masih terkunci. Lulus ujian ${CHAPTERS[batasBuka]?.title} dulu, nanti ${c.title} terbuka.`
+                  : `Ujian ${c.title} terbuka sesudah 4 pertemuan dan videonya selesai.`);
+                return;
+              }
+              if (jenis === "bab") onKursus(ci); else onExam(ci);
+            }}>
+            {lulus ? <Icon n="check" s={jenis === "bab" ? 26 : 22} />
+              : terkunci ? <Icon n="lock" s={20} />
+              : jenis === "ujian" ? <Icon n="grad" s={24} /> : ci + 1}
+          </button>
+          <span className="mt-1 w-[128px] text-center font-display text-[12px] font-extrabold leading-tight"
+            style={{ color: terkunci ? "var(--dim)" : "var(--text)" }}>{label}</span>
+          <span className="w-[128px] text-center text-[10.5px] font-black leading-tight"
+            style={{ color: lulus ? "var(--green-dark)" : "var(--dim)" }}>{keterangan}</span>
+          {ini && (
+            <span aria-hidden className="pointer-events-none absolute top-0 flex items-end"
+              style={geser >= 0 ? { right: "calc(50% + 44px)" } : { left: "calc(50% + 44px)" }}>
+              <img src={saka} alt="" width={58} height={58} className="shrink-0 object-contain" style={{ width: 58, height: 58 }} draggable={false} />
+              <img src={kamu} alt="" width={50} height={50} className="-ml-3 shrink-0 object-contain" style={{ width: 50, height: 50 }} draggable={false} />
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="flex flex-col gap-3 py-2">
+    <div className="relative flex flex-col gap-1 py-2">
       <div>
-        <h2 className="font-display text-[22px] font-extrabold leading-tight">Kurikulum Jurusan Psikologi</h2>
+        <h2 className="font-display text-[22px] font-extrabold leading-tight">Peta Jalur Psikologi</h2>
         <p className="text-[13px] font-bold leading-snug" style={{ color: "var(--dim)" }}>
-          {CHAPTERS.length} mata kuliah, {TOTAL_LESSONS} pertemuan, 8 semester — dari pengantar sampai sistem hidupmu.
-          Tiap mata kuliah: empat pertemuan kuliah dengan diktat dan studi kasus, video kuliah, lalu ujian.
-          Tekan MULAI di Beranda dan jalannya berurutan sendiri; di sini kamu bisa melihat dan membaca semuanya.
+          Naik dari bawah: {CHAPTERS.length} mata kuliah, {TOTAL_LESSONS} pertemuan, 8 semester.
+          Tiap mata kuliah ditutup ujiannya — lulus membuka yang berikutnya.
+        </p>
+        <p className="mt-1 flex flex-wrap gap-x-3 text-[11.5px] font-black" style={{ color: "var(--dim)" }}>
+          <span><span aria-hidden style={{ color: "var(--green-dark)" }}>●</span> lulus</span>
+          <span><span aria-hidden style={{ color: "var(--accent)" }}>●</span> kamu di sini</span>
+          <span><span aria-hidden>●</span> terkunci</span>
+          <span><span aria-hidden style={{ color: "#7c5cd6" }}>●</span> node ujian</span>
         </p>
       </div>
-      <section className="card px-3.5 py-3" aria-label="Peta jalan dari nol sampai mahir">
-        <p className="font-display text-[15px] font-extrabold leading-tight">Peta jalan: 0 → Mahir</p>
-        <ol className="mt-2 flex flex-col gap-1">
-          {semester.map((sem, n) => {
-            const semSekarang = CHAPTERS[ciSekarang]?.semester;
-            const ini = sem === semSekarang;
-            const lewat = semester.indexOf(semSekarang ?? "") > n;
-            return (
-              <li key={sem} className="flex items-baseline gap-2 text-[12.5px] font-bold leading-snug"
-                style={{ color: ini ? "var(--text)" : "var(--dim)" }}>
-                <span aria-hidden className="flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-full font-display text-[11px] font-extrabold text-white"
-                  style={{ background: ini ? "var(--accent)" : lewat ? "var(--green)" : "var(--surface2)", color: ini || lewat ? "#fff" : "var(--dim)" }}>
-                  {lewat ? "✓" : n + 1}
-                </span>
-                <span><b>{sem} · {TAHAP[sem]?.nama}</b> — sesudahnya kamu bisa {TAHAP[sem]?.bisa}.{ini ? " ← kamu di sini" : ""}</span>
-              </li>
-            );
-          })}
-          <li className="flex items-baseline gap-2 text-[12.5px] font-bold leading-snug" style={{ color: "var(--dim)" }}>
-            <span aria-hidden className="flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded-full font-display text-[11px] font-extrabold text-white" style={{ background: "#b8860b" }}>★</span>
-            <span><b>Puncak</b> — Ujian Komprehensif Akhir + Proyek Akhir: Sistem Hidupku, lalu sertifikat kelulusan jurusan. Pengulangan terjadwal di Ruang Kuliah menjaga semuanya tidak hilang{ulangJatuhTempo(s, today()).length ? ` (${ulangJatuhTempo(s, today()).length} jatuh tempo hari ini)` : ""}.</span>
-          </li>
-        </ol>
-      </section>
-      {semester.map((sem) => (
-        <section key={sem} aria-label={sem}>
-          <h3 className="font-display text-lg font-extrabold">{sem} · {TAHAP[sem]?.nama}</h3>
-          <p className="text-[12.5px] font-bold leading-snug" style={{ color: "var(--dim)" }}>Sesudah semester ini kamu bisa {TAHAP[sem]?.bisa}.</p>
-          <div className="mt-1.5 grid gap-2 md:grid-cols-2">
-            {CHAPTERS.map((c, ci) => ({ c, ci })).filter(({ c }) => c.semester === sem).map(({ c, ci }) => {
-              const selesai = c.lessons.filter((_, li) => done.has(lessonId(ci, li))).length;
-              const ujian = s.exams.find((e) => e.chapterId === c.id);
-              const lulus = selesai === 4 && video.has(c.id) && !!ujian && ujian.total > 0 && ujian.bestScore / ujian.total >= 0.7;
-              return (
-                <button key={c.id} onClick={() => { pop(); onKursus(ci); }}
-                  aria-label={`Mata kuliah ${ci + 1} ${c.title}, ${selesai} dari 4 pertemuan${ci === ciSekarang ? ", sedang kamu jalani" : ""}${lulus ? ", selesai" : ""}`}
-                  className="btn flex flex-col items-start gap-0.5 px-3.5 py-2.5 text-left"
-                  style={{ background: "var(--surface)", border: `2px solid ${ci === ciSekarang ? c.color : "var(--border)"}`, boxShadow: `0 3px 0 ${ci === ciSekarang ? c.dark : "var(--border)"}` }}>
-                  <span className="flex w-full items-center gap-2">
-                    <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-[12px] font-extrabold text-white" style={{ background: c.color }}>{lulus ? "✓" : ci + 1}</span>
-                    <span className="min-w-0 flex-1 font-display text-[15.5px] font-extrabold leading-tight">{c.title}</span>
-                    <span className="shrink-0 text-[12px] font-black" style={{ color: selesai === 4 ? "var(--green-dark)" : "var(--dim)" }}>{selesai}/4</span>
-                  </span>
-                  <span className="text-[12px] font-bold leading-snug" style={{ color: "var(--dim)" }}>{c.desc}</span>
-                  <span className="text-[11px] font-black" style={{ color: c.dark }}>
-                    {ci === ciSekarang ? "Sedang kamu jalani · " : ""}3 SKS · diktat · video{video.has(c.id) ? " ✓" : ""} · ujian{ujian ? ` ${ujian.bestScore}/${ujian.total}${ujian.total > 0 && ujian.bestScore / ujian.total >= 0.7 ? " lulus ✓" : " belum 70%"}` : ""}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-      <p className="pb-2 text-center text-xs font-extrabold" style={{ color: "var(--dim)" }}>
-        Puncak: kamu yang pegang setir. Tidak ada liga, tidak ada yang dikunci koin.
-      </p>
+
+      {/* Puncak di paling atas */}
+      <div className="relative flex justify-center pt-8">
+        <div className="flex flex-col items-center">
+          <button aria-label="Puncak mahir: ujian komprehensif akhir dan proyek akhir di Ruang Kuliah"
+            className="btn flex h-[62px] w-[62px] items-center justify-center rounded-full text-white"
+            style={{ borderRadius: "50%", background: "linear-gradient(160deg,#ffb35c,#e07f00)", boxShadow: "0 4px 0 #b25f00" }}
+            onClick={() => { pop(); onPuncak(); }}>
+            <Icon n="star" s={30} />
+          </button>
+          <span className="mt-1 w-[160px] text-center font-display text-[12.5px] font-extrabold leading-tight">Puncak Mahir</span>
+          <span className="w-[180px] text-center text-[10.5px] font-black leading-tight" style={{ color: "var(--dim)" }}>
+            komprehensif + proyek akhir{ulangJatuhTempo(s, today()).length ? ` · ${ulangJatuhTempo(s, today()).length} pengulangan jatuh tempo` : ""}
+          </span>
+        </div>
+      </div>
+
+      {[...semester].reverse().map((sem) => {
+        const bab = CHAPTERS.map((c, ci) => ({ c, ci })).filter(({ c }) => c.semester === sem);
+        const lulusSem = bab.filter(({ ci }) => lulusPenuh(ci)).length;
+        const warnaSem = bab[0]?.c.color ?? "var(--accent)";
+        const gelapSem = bab[0]?.c.dark ?? "var(--accent-dark)";
+        return (
+          <section key={sem} aria-label={`${sem} ${TAHAP[sem]?.nama ?? ""}`} className="flex flex-col">
+            {[...bab].reverse().map(({ c, ci }) => (
+              <div key={c.id} className="flex flex-col gap-1">
+                <Node ci={ci} jenis="ujian" />
+                <Node ci={ci} jenis="bab" />
+              </div>
+            ))}
+            <div className="mx-auto my-2 w-full max-w-md rounded-2xl px-3.5 py-2 text-white"
+              style={{ background: warnaSem, boxShadow: `0 3px 0 ${gelapSem}` }}>
+              <p className="font-display text-[14.5px] font-extrabold leading-tight">
+                {sem} · {TAHAP[sem]?.nama}
+                <span className="float-right text-[12px]">{lulusSem}/{bab.length} lulus</span>
+              </p>
+              <p className="text-[11.5px] font-bold leading-snug opacity-95">Sesudahnya kamu bisa {TAHAP[sem]?.bisa}.</p>
+            </div>
+          </section>
+        );
+      })}
+
+      <div className="flex flex-col items-center pb-3 pt-1">
+        <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full font-display text-[15px] font-extrabold text-white"
+          style={{ background: "var(--green)", boxShadow: "0 4px 0 var(--green-dark)" }}>▶</span>
+        <span className="mt-1 font-display text-[12.5px] font-extrabold">Titik mulai</span>
+        <span className="text-[10.5px] font-black" style={{ color: "var(--dim)" }}>dari nol, naik pelan-pelan. Tidak ada liga.</span>
+      </div>
+
+      {pesan && (
+        <p role="status" className="fixed bottom-24 left-1/2 z-30 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-2xl px-4 py-3 text-center text-[13.5px] font-extrabold leading-snug text-white"
+          style={{ background: "var(--accent-dark)", boxShadow: "0 4px 0 rgba(0,0,0,.25)" }}>{pesan}</p>
+      )}
     </div>
   );
 }

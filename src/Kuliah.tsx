@@ -30,14 +30,14 @@ function useSave() {
   });
 }
 
-export function SakaSay({ children, tenang }: { children: React.ReactNode; tenang?: boolean }) {
+export function SakaSay({ children, tenang, size = 78 }: { children: React.ReactNode; tenang?: boolean; size?: number }) {
   return (
     <div className="flex items-start gap-2">
-      <figure className="flex shrink-0 flex-col items-center" style={{ width: 78 }}>
-        <img src={tenang ? sakaTenang : saka} alt="Saka" className="h-[78px] w-[78px] object-contain" draggable={false} />
+      <figure className="flex shrink-0 flex-col items-center" style={{ width: size }}>
+        <img src={tenang ? sakaTenang : saka} alt="Saka" width={size} height={size} className="object-contain" style={{ width: size, height: size }} draggable={false} />
         <figcaption className="font-display text-xs font-extrabold" style={{ color: "var(--dim)" }}>Saka</figcaption>
       </figure>
-      <div className="bubble card mt-1 min-w-0 flex-1 px-4 py-3 text-[15px] font-semibold leading-snug">{children}</div>
+      <div className="bubble card mt-1 min-w-0 flex-1 px-3.5 py-2.5 text-[14.5px] font-semibold leading-snug">{children}</div>
     </div>
   );
 }
@@ -79,11 +79,11 @@ function QuizRun({ questions, onFinish }: { questions: Quiz[]; onFinish: (score:
   const options = useMemo(() => (quiz ? shuffle(quiz.o.map((text, k) => ({ text, ok: k === quiz.a }))) : []), [i]); // eslint-disable-line
   if (!quiz) return null;
   return (
-    <div className="flex flex-col gap-3">
-      <p className="font-display text-sm font-extrabold" style={{ color: "var(--dim)" }}>Soal {i + 1} dari {questions.length}</p>
-      <SakaSay>{quiz.q}</SakaSay>
+    <div className="flex flex-col gap-2">
+      <p className="font-display text-[13px] font-extrabold" style={{ color: "var(--dim)" }}>Soal {i + 1} dari {questions.length}</p>
+      <SakaSay size={50}>{quiz.q}</SakaSay>
       {options.map((o, k) => (
-        <button key={o.text} disabled={picked !== null} className="btn px-4 py-3 text-left text-[15px] font-bold"
+        <button key={o.text} disabled={picked !== null} className="btn px-3.5 py-2 text-left text-[14.5px] font-bold leading-snug"
           style={picked === null ? { background: "var(--surface)", border: "2px solid var(--border)", boxShadow: "0 3px 0 var(--border)" }
             : o.ok ? { background: "var(--good-bg)", color: "var(--good-text)", border: "2px solid var(--green)" }
             : k === picked ? { background: "var(--bad-bg)", color: "var(--bad-text)", border: "2px solid var(--red)" }
@@ -92,8 +92,8 @@ function QuizRun({ questions, onFinish }: { questions: Quiz[]; onFinish: (score:
       ))}
       {picked !== null && (
         <>
-          <div className="rounded-2xl px-4 py-3 text-sm font-bold" role="status" style={{ background: "var(--info-bg)", color: "var(--info-text)" }}>{quiz.why}</div>
-          <button className="btn btn-main w-full py-3.5 text-lg" onClick={() => {
+          <div className="rounded-2xl px-3.5 py-2.5 text-[13.5px] font-bold leading-snug" role="status" style={{ background: "var(--info-bg)", color: "var(--info-text)" }}>{quiz.why}</div>
+          <button className="btn btn-main w-full py-3 text-lg" onClick={() => {
             if (i + 1 < questions.length) { setI(i + 1); setPicked(null); } else onFinish(score, answers);
           }}>{i + 1 < questions.length ? "LANJUT" : "LIHAT HASIL"}</button>
         </>

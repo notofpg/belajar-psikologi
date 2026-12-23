@@ -564,3 +564,21 @@ test("ikon PWA Saka asli + status bar menyatu latar (keluhan 2026-12-22: ikon bu
   assert.match(tema, /--bg: #191427/, "--bg gelap sama dengan status bar");
   assert.match(baca("src/main.tsx"), /samakanStatusBar/, "status bar mengikuti mode HP");
 });
+
+test("peta jalur berkelok + gerbang ujian + pas HP (permintaan 2026-12-23: dibuat seru seperti Bahasa Inggris)", () => {
+  const akar = new URL("..", import.meta.url).pathname;
+  const baca = (f) => readFileSync(join(akar, f), "utf8");
+  const app = baca("src/App.tsx");
+  assert.match(app, /function PetaJalur/, "tab Peta adalah peta jalur node berkelok");
+  assert.match(app, /Kamu di sini/, "Saka + Kamu di samping node saat ini");
+  assert.match(app, /Titik mulai/, "jalur dibaca dari bawah ke atas");
+  assert.match(app, /ujianLulus\(s, ci\) && ci >= terjauh|!ujianLulus\(s, ci\) && ci >= terjauh/,
+    "gerbang ujian 70% membuka mata kuliah berikutnya, progres lama tidak ditagih mundur");
+  assert.match(app, /Ulasan dulu, baru coba lagi/, "belum lulus dapat ulasan, bukan hukuman");
+  assert.match(app, /COBA LAGI UJIAN INI/, "boleh coba lagi");
+  assert.match(app, /Baru saja diajarkan, sekarang coba/, "materi diajarkan dulu, label ingatan hanya pengulangan");
+  assert.doesNotMatch(app, /truncate text-xs font-extrabold/, "judul layar soal tidak dipotong");
+  const html = baca("index.html");
+  assert.match(html, /maximum-scale=1/, "viewport dikunci pas HP, tidak auto-zoom");
+  assert.match(baca("src/theme.css"), /overflow-x: clip/, "tidak ada geser kanan-kiri / sisi kepotong");
+});

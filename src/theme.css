@@ -45,6 +45,9 @@
   }
 }
 body { font-family: var(--font-body); background: var(--bg); color: var(--text); }
+/* Pas lebar HP: tidak ada yang boleh melebar melewati tepi layar,
+   jadi tidak ada geser kanan-kiri dan tidak ada sisi yang kepotong. */
+html, body { max-width: 100%; overflow-x: clip; }
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
 }
